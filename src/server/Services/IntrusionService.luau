@@ -1,0 +1,194 @@
+--[[
+	IntrusionService: 남의 집 침입 → 돈 벌기 / 잡히면 뺏김.
+
+	규칙 (docs/기획서.md 3-3):
+	- 남의 집 영역 안에 있으면 초당 (레벨 × 100) 코인이 "임시 금액"으로 쌓임
+	- 영역 밖으로 무사히 나가면 임시 금액이 내 돈으로 확정 + 경험치
+	- 집주인 몸에 닿으면 잡힘 → 임시 금액은 집주인에게, 도둑은 대문 밖으로 쫓겨남
+	- 숨어있는 동안(Hidden Attribute)은 닿아도 안 잡힘 → 가구를 조사해서 꺼내야 함 (M3)
+	- 침입 중 죽거나 게임을 나가면 임시 금액은 사라짐 (리셋으로 도망치기 방지)
+
+	클라이언트에 보여주는 Attribute:
+	- PendingMoney: 지금까지 쌓인 임시 금액
+	- IntrudingOwner: 침입 중인 집 주인 이름 (침입 중 아니면 nil)
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+local DataService = require(script.Parent.DataService)
+local PlotService = require(script.Parent.PlotService)
+
+type State = {
+	plot: PlotService.Plot?, -- 침입 중인 집 (아니면 nil)
+	pending: number,
+	pendingXp: number,
+	cooldowns: { [number]: number }, -- [plotIndex] = 재입장 가능 시각
+}
+
+local IntrusionService = {}
+
+local TICK = 0.1
+local states: { [Player]: State } = {}
+local notify: (player: Player, message: string, kind: string?) -> () = function() end
+
+local function getState(player: Player): State
+	local state = states[player]
+	if not state then
+		state = { plot = nil, pending = 0, pendingXp = 0, cooldowns = {} }
+		states[player] = state
+	end
+	return state
+end
+
+local function getRoot(player: Player): BasePart?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return nil
+	end
+	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function setIntruding(player: Player, state: State, plot: PlotService.Plot?)
+	state.plot = plot
+	state.pending = 0
+	state.pendingXp = 0
+	player:SetAttribute("PendingMoney", 0)
+	player:SetAttribute("IntrudingOwner", if plot and plot.owner then plot.owner.DisplayName else nil)
+end
+
+-- 무사히 나감 → 확정
+local function bank(player: Player, state: State)
+	local amount = math.floor(state.pending)
+	local xp = math.floor(state.pendingXp)
+	if amount > 0 then
+		DataService.addMoney(player, amount)
+		local levels = DataService.addXp(player, xp)
+		notify(player, string.format("탈출 성공! +%s %s", Util.formatNumber(amount), Config.CURRENCY_NAME), "success")
+		if levels > 0 then
+			notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+		end
+	end
+	setIntruding(player, state, nil)
+end
+
+-- 침입 중 죽음/퇴장 → 날아감
+local function forfeit(player: Player, state: State)
+	if state.pending >= 1 and player.Parent then
+		notify(player, "쓰러져서 훔친 돈을 잃었어요...", "fail")
+	end
+	setIntruding(player, state, nil)
+end
+
+-- 집주인에게 잡힘
+local function caught(thief: Player, state: State, owner: Player)
+	local plot = state.plot :: PlotService.Plot
+	local amount = math.floor(state.pending)
+
+	if amount > 0 then
+		DataService.addMoney(owner, amount)
+	end
+	local levels = DataService.addXp(owner, Config.CATCH_XP)
+
+	notify(thief, string.format("%s님에게 잡혔어요! -%s %s", owner.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME), "fail")
+	notify(owner, string.format("도둑 %s 검거! +%s %s", thief.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME), "success")
+	if levels > 0 then
+		notify(owner, "레벨 업! Lv." .. tostring(owner:GetAttribute("Level")), "level")
+	end
+
+	state.cooldowns[plot.index] = os.clock() + Config.KICK_COOLDOWN
+	setIntruding(thief, state, nil)
+
+	if thief.Character then
+		thief.Character:PivotTo(PlotService.getOutsideCFrame(plot))
+	end
+end
+
+local function tickPlayer(player: Player, dt: number)
+	local state = getState(player)
+	local root = getRoot(player)
+
+	if not root then
+		if state.plot then
+			forfeit(player, state)
+		end
+		return
+	end
+
+	local plot = PlotService.getPlotAt(root.Position)
+	local owner = plot and plot.owner
+	local intrudingPlot = if plot and owner and owner ~= player then plot else nil
+
+	-- 쿨다운 중인 집이면 대문 밖으로 밀어냄
+	if intrudingPlot then
+		local readyAt = state.cooldowns[intrudingPlot.index]
+		if readyAt and os.clock() < readyAt then
+			player.Character:PivotTo(PlotService.getOutsideCFrame(intrudingPlot))
+			notify(player, string.format("%d초 뒤에 다시 들어갈 수 있어요", math.ceil(readyAt - os.clock())), "info")
+			return
+		end
+	end
+
+	-- 들어간/나온 집이 바뀜
+	if intrudingPlot ~= state.plot then
+		if state.plot then
+			bank(player, state)
+		end
+		if intrudingPlot then
+			setIntruding(player, state, intrudingPlot)
+			notify(player, string.format("%s님의 집에 침입! 들키지 마세요 🤫", (owner :: Player).DisplayName), "info")
+		end
+	end
+
+	if not state.plot then
+		return
+	end
+
+	-- 돈 쌓기
+	local level = player:GetAttribute("Level") or 1
+	state.pending += Config.incomePerSecond(level) * dt
+	state.pendingXp += Config.XP_PER_SECOND * dt
+	player:SetAttribute("PendingMoney", math.floor(state.pending))
+
+	-- 집주인에게 닿았는지
+	if player:GetAttribute("Hidden") then
+		return
+	end
+	local ownerPlayer = owner :: Player
+	local ownerRoot = getRoot(ownerPlayer)
+	if ownerRoot and (ownerRoot.Position - root.Position).Magnitude <= Config.CATCH_DISTANCE then
+		caught(player, state, ownerPlayer)
+	end
+end
+
+function IntrusionService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
+	notify = notifyFn
+
+	local accumulator = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulator += dt
+		if accumulator < TICK then
+			return
+		end
+		local step = accumulator
+		accumulator = 0
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player:GetAttribute("DataLoaded") then
+				tickPlayer(player, step)
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		states[player] = nil
+	end)
+end
+
+return IntrusionService

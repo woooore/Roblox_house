@@ -1,0 +1,196 @@
+--[[
+	HUD: 돈 / 레벨 / 경험치 바 / 침입 중 배너 / 알림 토스트.
+	값은 전부 서버가 넣어주는 플레이어 Attribute를 읽어서 표시만 함.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local player = Players.LocalPlayer
+
+local Hud = {}
+
+local KIND_COLORS = {
+	info = Color3.fromRGB(45, 45, 55),
+	success = Color3.fromRGB(46, 125, 50),
+	fail = Color3.fromRGB(183, 28, 28),
+	level = Color3.fromRGB(123, 31, 162),
+}
+
+local function corner(parent: Instance, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function label(props: { [string]: any }): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBold
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextScaled = true
+	for key, value in pairs(props) do
+		(l :: any)[key] = value
+	end
+	return l
+end
+
+function Hud.start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Hud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- 왼쪽 위: 돈 + 레벨
+	local stats = Instance.new("Frame")
+	stats.Name = "Stats"
+	stats.Size = UDim2.fromOffset(240, 86)
+	stats.Position = UDim2.fromOffset(12, 12)
+	stats.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+	stats.BackgroundTransparency = 0.25
+	stats.Parent = gui
+	corner(stats, 10)
+
+	local moneyLabel = label({
+		Size = UDim2.new(1, -20, 0, 34),
+		Position = UDim2.fromOffset(10, 8),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(255, 214, 102),
+		Text = "💰 0",
+		Parent = stats,
+	})
+
+	local levelLabel = label({
+		Size = UDim2.new(1, -20, 0, 20),
+		Position = UDim2.fromOffset(10, 44),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Lv.1",
+		Parent = stats,
+	})
+
+	local xpBack = Instance.new("Frame")
+	xpBack.Size = UDim2.new(1, -20, 0, 8)
+	xpBack.Position = UDim2.fromOffset(10, 68)
+	xpBack.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+	xpBack.BorderSizePixel = 0
+	xpBack.Parent = stats
+	corner(xpBack, 4)
+
+	local xpFill = Instance.new("Frame")
+	xpFill.Size = UDim2.fromScale(0, 1)
+	xpFill.BackgroundColor3 = Color3.fromRGB(129, 212, 250)
+	xpFill.BorderSizePixel = 0
+	xpFill.Parent = xpBack
+	corner(xpFill, 4)
+
+	-- 위쪽 가운데: 침입 중 배너
+	local banner = Instance.new("Frame")
+	banner.Name = "IntrusionBanner"
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	banner.Size = UDim2.fromOffset(380, 64)
+	banner.Position = UDim2.new(0.5, 0, 0, 12)
+	banner.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
+	banner.BackgroundTransparency = 0.15
+	banner.Visible = false
+	banner.Parent = gui
+	corner(banner, 10)
+
+	local bannerTitle = label({
+		Size = UDim2.new(1, -20, 0, 24),
+		Position = UDim2.fromOffset(10, 6),
+		Text = "",
+		Parent = banner,
+	})
+	local bannerAmount = label({
+		Size = UDim2.new(1, -20, 0, 26),
+		Position = UDim2.fromOffset(10, 32),
+		TextColor3 = Color3.fromRGB(255, 214, 102),
+		Text = "",
+		Parent = banner,
+	})
+
+	-- 알림 토스트 영역
+	local toasts = Instance.new("Frame")
+	toasts.Name = "Toasts"
+	toasts.AnchorPoint = Vector2.new(0.5, 0)
+	toasts.Size = UDim2.fromOffset(420, 300)
+	toasts.Position = UDim2.new(0.5, 0, 0, 90)
+	toasts.BackgroundTransparency = 1
+	toasts.Parent = gui
+
+	local layout = Instance.new("UIListLayout")
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = toasts
+
+	-- 값 갱신
+	local function refreshStats()
+		local money = player:GetAttribute("Money") or 0
+		local level = player:GetAttribute("Level") or 1
+		local xp = player:GetAttribute("Xp") or 0
+		local need = Config.xpToNext(level)
+		moneyLabel.Text = string.format("💰 %s %s", Util.formatNumber(money), Config.CURRENCY_NAME)
+		levelLabel.Text = string.format("Lv.%d   (%d / %d XP)", level, xp, need)
+		xpFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
+	end
+
+	local function refreshBanner()
+		local owner = player:GetAttribute("IntrudingOwner")
+		if owner then
+			banner.Visible = true
+			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중", owner)
+			bannerAmount.Text = string.format(
+				"+%s %s  (밖으로 나가야 확정!)",
+				Util.formatNumber(player:GetAttribute("PendingMoney") or 0),
+				Config.CURRENCY_NAME
+			)
+		else
+			banner.Visible = false
+		end
+	end
+
+	for _, name in ipairs({ "Money", "Level", "Xp" }) do
+		player:GetAttributeChangedSignal(name):Connect(refreshStats)
+	end
+	for _, name in ipairs({ "IntrudingOwner", "PendingMoney" }) do
+		player:GetAttributeChangedSignal(name):Connect(refreshBanner)
+	end
+	refreshStats()
+	refreshBanner()
+
+	-- 알림
+	local order = 0
+	local function showToast(message: string, kind: string)
+		order += 1
+		local toast = label({
+			Size = UDim2.fromOffset(400, 40),
+			BackgroundTransparency = 0.1,
+			BackgroundColor3 = KIND_COLORS[kind] or KIND_COLORS.info,
+			TextScaled = false,
+			TextSize = 20,
+			Text = message,
+			LayoutOrder = order,
+			Parent = toasts,
+		})
+		corner(toast, 8)
+
+		task.delay(3, function()
+			local fade = TweenInfo.new(0.5)
+			TweenService:Create(toast, fade, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+			task.wait(0.5)
+			toast:Destroy()
+		end)
+	end
+
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local notifyRemote = remotes:WaitForChild("Notify") :: RemoteEvent
+	notifyRemote.OnClientEvent:Connect(showToast)
+end
+
+return Hud

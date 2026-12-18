@@ -129,6 +129,45 @@ function Hud.start()
 	})
 	corner(carryLabel, 8)
 
+	-- 숨어 있을 때: 화면 어둡게 + 안내
+	local hideOverlay = Instance.new("Frame")
+	hideOverlay.Name = "HideOverlay"
+	hideOverlay.Size = UDim2.fromScale(1, 1)
+	hideOverlay.BackgroundColor3 = Color3.new(0, 0, 0)
+	hideOverlay.BackgroundTransparency = 0.55
+	hideOverlay.BorderSizePixel = 0
+	hideOverlay.ZIndex = 0
+	hideOverlay.Visible = false
+	hideOverlay.Parent = gui
+
+	local hideLabel = label({
+		Name = "HideLabel",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(440, 40),
+		Position = UDim2.new(0.5, 0, 1, -90),
+		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Color3.fromRGB(25, 25, 30),
+		TextScaled = false,
+		TextSize = 20,
+		Visible = false,
+		Parent = gui,
+	})
+	corner(hideLabel, 8)
+
+	local function refreshHide()
+		local spot = player:GetAttribute("HidingIn")
+		local hidden = player:GetAttribute("Hidden") == true
+		hideOverlay.Visible = hidden
+		hideLabel.Visible = hidden
+		if hidden then
+			hideLabel.Text = string.format("🤫 %s에 숨는 중 · [F] 나오기", spot or "가구")
+		end
+	end
+	for _, name in ipairs({ "Hidden", "HidingIn" }) do
+		player:GetAttributeChangedSignal(name):Connect(refreshHide)
+	end
+	refreshHide()
+
 	-- 알림 토스트 영역
 	local toasts = Instance.new("Frame")
 	toasts.Name = "Toasts"

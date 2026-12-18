@@ -25,7 +25,7 @@ local FurnitureBuilder = require(script.Parent.Parent.Modules.FurnitureBuilder)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 
-type Item = {
+export type Item = {
 	uid: string,
 	def: FurnitureCatalog.ItemDef,
 	model: Model,
@@ -45,6 +45,11 @@ local carrying: { [Player]: Item } = {}
 local bumpImmuneUntil: { [Player]: number } = {}
 local folder: Folder
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
+
+-- 다른 서비스(HideService 등)가 끼어들 수 있는 훅
+local createdHandlers: { (item: Item) -> () } = {}
+local removedHandlers: { (item: Item) -> () } = {}
+local pickupGuards: { (player: Player, item: Item) -> boolean } = {}
 
 local HALF_PI = math.pi / 2
 
@@ -113,10 +118,11 @@ local function syncPlot(plot: PlotService.Plot?)
 	data.Furniture = list
 end
 
-local function setPrompt(item: Item, actionText: string, holdDuration: number, enabled: boolean)
+-- 프롬프트를 보여줄지 말지는 클라이언트(PromptFilter)가 State/OwnerUserId Attribute를 보고 정함.
+-- 서버는 문구만 바꾸고, 실제 요청이 오면 여기서 다시 검사함.
+local function setPrompt(item: Item, actionText: string, holdDuration: number)
 	item.prompt.ActionText = actionText
 	item.prompt.HoldDuration = holdDuration
-	item.prompt.Enabled = enabled
 end
 
 -- 집터 기준 좌표/회전 (y는 바닥 기준으로 자동)
@@ -130,9 +136,10 @@ local function placeInPlot(item: Item, plot: PlotService.Plot, localCf: CFrame)
 	item.state = "placed"
 	item.plot = plot
 	item.carrier = nil
-	setPrompt(item, "들기", 0.3, true)
+	setPrompt(item, "들기", 0.3)
 	item.model:SetAttribute("State", "placed")
 	item.model:SetAttribute("PlotIndex", plot.index)
+	item.model:SetAttribute("OwnerUserId", if plot.owner then plot.owner.UserId else nil)
 	syncPlot(plot)
 end
 
@@ -144,12 +151,16 @@ local function placeOnGround(item: Item, worldCf: CFrame, droppedBy: Player?)
 	item.carrier = nil
 	item.droppedAt = os.clock()
 	item.droppedBy = droppedBy
-	setPrompt(item, "줍기", 0, true)
+	setPrompt(item, "줍기", 0)
 	item.model:SetAttribute("State", "dropped")
 	item.model:SetAttribute("PlotIndex", nil)
+	item.model:SetAttribute("OwnerUserId", nil)
 end
 
 local function destroyItem(item: Item)
+	for _, handler in ipairs(removedHandlers) do
+		handler(item)
+	end
 	disconnectAll(item)
 	items[item.uid] = nil
 	item.model:Destroy()
@@ -179,9 +190,10 @@ local function startCarry(player: Player, item: Item): boolean
 	item.state = "carried"
 	item.plot = nil
 	item.carrier = player
-	setPrompt(item, "", 0, false)
+	setPrompt(item, "들기", 0.3)
 	item.model:SetAttribute("State", "carried")
 	item.model:SetAttribute("PlotIndex", nil)
+	item.model:SetAttribute("OwnerUserId", nil)
 
 	carrying[player] = item
 	bumpImmuneUntil[player] = os.clock() + Config.BUMP_IMMUNITY
@@ -290,6 +302,11 @@ local function onPickupRequest(player: Player, item: Item)
 			return
 		end
 	end
+	for _, guard in ipairs(pickupGuards) do
+		if not guard(player, item) then
+			return
+		end
+	end
 	startCarry(player, item)
 end
 
@@ -304,6 +321,7 @@ local function createItem(def: FurnitureCatalog.ItemDef): Item
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Role", "pickup")
 	prompt.Parent = model.PrimaryPart
 
 	local item: Item = {
@@ -325,6 +343,9 @@ local function createItem(def: FurnitureCatalog.ItemDef): Item
 	end)
 
 	model.Parent = folder
+	for _, handler in ipairs(createdHandlers) do
+		handler(item)
+	end
 	return item
 end
 
@@ -334,6 +355,21 @@ end
 
 function FurnitureService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
+end
+
+-- 가구가 새로 만들어질 때마다 호출됨
+function FurnitureService.onItemCreated(handler: (item: Item) -> ())
+	table.insert(createdHandlers, handler)
+end
+
+-- 가구가 사라지기 직전에 호출됨
+function FurnitureService.onItemRemoved(handler: (item: Item) -> ())
+	table.insert(removedHandlers, handler)
+end
+
+-- 누가 가구를 들려고 할 때 호출됨. false를 반환하면 못 들게 막음
+function FurnitureService.addPickupGuard(guard: (player: Player, item: Item) -> boolean)
+	table.insert(pickupGuards, guard)
 end
 
 -- 새 가구를 만들어서 바로 들게 함 (마트 구매)

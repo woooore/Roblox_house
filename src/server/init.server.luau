@@ -11,6 +11,7 @@ local PlotService = require(Services.PlotService)
 local FurnitureService = require(Services.FurnitureService)
 local MarketService = require(Services.MarketService)
 local IntrusionService = require(Services.IntrusionService)
+local HideService = require(Services.HideService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -25,6 +26,7 @@ end
 
 local notifyRemote = makeRemote("Notify") -- 서버 → 클라: 알림 띄우기
 local dropRemote = makeRemote("DropItem") -- 클라 → 서버: 들고 있는 가구 내려놓기
+local exitHideRemote = makeRemote("ExitHide") -- 클라 → 서버: 숨은 곳에서 나오기
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -35,6 +37,7 @@ end
 DataService.init()
 PlotService.init()
 FurnitureService.init(notify, dropRemote)
+HideService.init(notify, exitHideRemote) -- loadPlot 전에 초기화해야 가구에 숨기 프롬프트가 붙음
 MarketService.init(notify)
 IntrusionService.init(notify)
 

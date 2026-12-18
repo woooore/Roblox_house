@@ -8,14 +8,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Services = script.Services
 local DataService = require(Services.DataService)
 local PlotService = require(Services.PlotService)
+local FurnitureService = require(Services.FurnitureService)
+local MarketService = require(Services.MarketService)
 local IntrusionService = require(Services.IntrusionService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
-local notifyRemote = Instance.new("RemoteEvent")
-notifyRemote.Name = "Notify"
-notifyRemote.Parent = remotes
+
+local function makeRemote(name: string): RemoteEvent
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = remotes
+	return remote
+end
+
+local notifyRemote = makeRemote("Notify") -- 서버 → 클라: 알림 띄우기
+local dropRemote = makeRemote("DropItem") -- 클라 → 서버: 들고 있는 가구 내려놓기
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -25,6 +34,8 @@ end
 
 DataService.init()
 PlotService.init()
+FurnitureService.init(notify, dropRemote)
+MarketService.init(notify)
 IntrusionService.init(notify)
 
 local function sendHome(player: Player)
@@ -49,9 +60,12 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 
-	PlotService.assign(player)
+	local plot = PlotService.assign(player)
+	if plot then
+		FurnitureService.loadPlot(player, plot)
+	end
 	sendHome(player)
-	notify(player, "환영해요! 여기가 당신의 집터예요 🐶", "info")
+	notify(player, "환영해요! 여기가 당신의 집터예요 🐶 가운데 마트에서 가구를 사보세요", "info")
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -60,5 +74,12 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	FurnitureService.onPlayerRemoving(player)
+	local plot = PlotService.getPlotOf(player)
+	if plot then
+		FurnitureService.clearPlot(plot)
+	end
 	PlotService.release(player)
+	-- 가구 정리가 끝난 뒤 저장 (순서 중요)
+	DataService.release(player)
 end)

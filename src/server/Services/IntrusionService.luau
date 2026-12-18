@@ -21,6 +21,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
+local FurnitureService = require(script.Parent.FurnitureService)
 
 type State = {
 	plot: PlotService.Plot?, -- 침입 중인 집 (아니면 nil)
@@ -105,6 +106,9 @@ local function caught(thief: Player, state: State, owner: Player)
 
 	state.cooldowns[plot.index] = os.clock() + Config.KICK_COOLDOWN
 	setIntruding(thief, state, nil)
+
+	-- 들고 있던 물건은 그 자리(집주인 집)에 떨어뜨림 → 집주인 것
+	FurnitureService.dropCarried(thief)
 
 	if thief.Character then
 		thief.Character:PivotTo(PlotService.getOutsideCFrame(plot))

@@ -114,6 +114,21 @@ function Hud.start()
 		Parent = banner,
 	})
 
+	-- 아래쪽 가운데: 들고 있는 가구
+	local carryLabel = label({
+		Name = "CarryLabel",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(440, 40),
+		Position = UDim2.new(0.5, 0, 1, -90),
+		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Color3.fromRGB(25, 25, 30),
+		TextScaled = false,
+		TextSize = 20,
+		Visible = false,
+		Parent = gui,
+	})
+	corner(carryLabel, 8)
+
 	-- 알림 토스트 영역
 	local toasts = Instance.new("Frame")
 	toasts.Name = "Toasts"
@@ -154,6 +169,25 @@ function Hud.start()
 			banner.Visible = false
 		end
 	end
+
+	local function refreshCarry()
+		local itemName = player:GetAttribute("CarryingItem")
+		if itemName then
+			carryLabel.Visible = true
+			carryLabel.Text = string.format(
+				"📦 %s 들고 있는 중 · 속도 %d%% · [G] 내려놓기",
+				itemName,
+				player:GetAttribute("CarrySpeed") or 100
+			)
+		else
+			carryLabel.Visible = false
+		end
+	end
+
+	for _, name in ipairs({ "CarryingItem", "CarrySpeed" }) do
+		player:GetAttributeChangedSignal(name):Connect(refreshCarry)
+	end
+	refreshCarry()
 
 	for _, name in ipairs({ "Money", "Level", "Xp" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)

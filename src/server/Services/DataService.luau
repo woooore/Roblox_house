@@ -7,7 +7,6 @@
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -167,6 +166,17 @@ function DataService.addMoney(player: Player, amount: number)
 	syncAttributes(player, data)
 end
 
+-- 돈이 충분하면 차감하고 true, 부족하면 아무것도 안 하고 false
+function DataService.trySpend(player: Player, amount: number): boolean
+	local data = DataService.get(player)
+	if not data or data.Money < amount then
+		return false
+	end
+	data.Money -= amount
+	syncAttributes(player, data)
+	return true
+end
+
 -- 경험치 추가 + 레벨업 처리. 레벨업 했으면 올라간 레벨 수를 반환.
 function DataService.addXp(player: Player, amount: number): number
 	local data = DataService.get(player)
@@ -183,9 +193,5 @@ function DataService.addXp(player: Player, amount: number): number
 	syncAttributes(player, data)
 	return levelsGained
 end
-
-Players.PlayerRemoving:Connect(function(player)
-	DataService.release(player)
-end)
 
 return DataService

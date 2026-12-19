@@ -83,7 +83,18 @@ function Hud.start()
 	xpBack.Parent = stats
 	corner(xpBack, 4)
 
+	-- 침입 중 쌓이는 (아직 확정 안 된) 경험치: 연한 노란색으로 미리 보여줌
+	local xpPending = Instance.new("Frame")
+	xpPending.Name = "Pending"
+	xpPending.Size = UDim2.fromScale(0, 1)
+	xpPending.BackgroundColor3 = Color3.fromRGB(255, 214, 102)
+	xpPending.BackgroundTransparency = 0.3
+	xpPending.BorderSizePixel = 0
+	xpPending.Parent = xpBack
+	corner(xpPending, 4)
+
 	local xpFill = Instance.new("Frame")
+	xpFill.ZIndex = 2
 	xpFill.Size = UDim2.fromScale(0, 1)
 	xpFill.BackgroundColor3 = Color3.fromRGB(129, 212, 250)
 	xpFill.BorderSizePixel = 0
@@ -205,8 +216,14 @@ function Hud.start()
 		local xp = player:GetAttribute("Xp") or 0
 		local need = Config.xpToNext(level)
 		moneyLabel.Text = string.format("💰 %s %s", Util.formatNumber(money), Config.CURRENCY_NAME)
-		levelLabel.Text = string.format("Lv.%d   (%d / %d XP)", level, xp, need)
+		local pendingXp = player:GetAttribute("PendingXp") or 0
+		if pendingXp > 0 then
+			levelLabel.Text = string.format("Lv.%d   (%d / %d XP  +%d 대기)", level, xp, need, pendingXp)
+		else
+			levelLabel.Text = string.format("Lv.%d   (%d / %d XP)", level, xp, need)
+		end
 		xpFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
+		xpPending.Size = UDim2.fromScale(math.clamp((xp + pendingXp) / need, 0, 1), 1)
 	end
 
 	local function refreshBanner()
@@ -273,7 +290,7 @@ function Hud.start()
 		end
 	end)
 
-	for _, name in ipairs({ "Money", "Level", "Xp" }) do
+	for _, name in ipairs({ "Money", "Level", "Xp", "PendingXp" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)
 	end
 	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp" }) do

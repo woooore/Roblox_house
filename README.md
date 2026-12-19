@@ -14,6 +14,7 @@ src/
 │  ├─ Config.luau          밸런스 수치 (돈, 레벨, 거리, 무게 등)
 │  ├─ FurnitureCatalog     가구 목록 (이름, 가격, 무게, 모양)
 │  ├─ HouseStages          집 확장 단계 (가격, 크기, 경비)
+│  ├─ MapLayout            마을 배치도 (집터·도로·마트 위치, 미니맵 범위)
 │  ├─ Monetization         현질 상품 목록 (ID, 가격) + 수익/경험치 배수 계산
 │  └─ Util.luau            숫자 포맷 등
 ├─ server/                 → ServerScriptService.Server
@@ -22,12 +23,13 @@ src/
 │  │  └─ FurnitureBuilder  카탈로그로 가구 3D 모델 만들기
 │  └─ Services/
 │     ├─ DataService       돈/레벨/가구 배치 저장 (DataStore)
+│     ├─ TownService       도로·차선·가로등·나무
 │     ├─ PlotService       집터 12개 생성, 배정/해제
 │     ├─ HouseService      집 단계별 건물 짓기, 표지판에서 확장 판매
 │     ├─ SecurityService   알림벨 / CCTV / 경비견
 │     ├─ MonetizationService 게임패스 확인, 개발자 상품 결제 지급
 │     ├─ FurnitureService  가구 들기/내려놓기/부딪히면 떨어뜨리기
-│     ├─ MarketService     중앙 마트 건물, 진열대, 구매
+│     ├─ MarketService     마트 2곳 (가구 마트 / 가전·명품관), 진열대, 구매
 │     ├─ HideService       가구에 숨기/나오기, 집주인 조사로 들키기
 │     └─ IntrusionService  침입 수익, 집주인에게 잡히기
 └─ client/                 → StarterPlayerScripts.Client
@@ -36,6 +38,7 @@ src/
    ├─ HideController       F키로 숨은 곳에서 나오기
    ├─ SecurityController   CCTV에 찍힌 도둑 내 화면에 표시
    ├─ UI/Shop.luau         🛒 상점 화면
+   ├─ UI/Minimap.luau      오른쪽 위 마을 지도
    ├─ PromptFilter         가구 프롬프트를 나에게 해당되는 것만 보이게
    └─ UI/Hud.luau          돈/레벨/침입 배너/알림 UI
 ```
@@ -45,7 +48,7 @@ src/
 2. Roblox Studio → Rojo 플러그인 → **Connect**
 3. Studio 상단 **테스트(Test)** 탭 → 클라이언트 및 서버(Clients and Servers)에서 플레이어 **2명** 선택 → **시작**
 4. 한 명으로 다른 사람 집터(노란 테두리)에 들어가서 돈이 쌓이는지, 나가면 확정되는지, 집주인이 몸으로 닿으면 뺏기는지 확인
-5. 가운데 마트에서 진열대 앞 **E키(꾹)** 로 구매 → 머리 위에 들고 집까지 가서 **G키** 로 내려놓기
+5. 마트(미니맵 🛒, 서쪽 가구 마트 / 동쪽 가전·명품관)에서 진열대 앞 **E키(꾹)** 로 구매 → 머리 위에 들고 집까지 가서 **G키** 로 내려놓기
 6. 들고 가는 사람에게 다른 플레이어가 부딪히면 떨어뜨리는지, 떨어진 걸 **E키** 로 주울 수 있는지 확인
 7. A가 B 집의 침대/옷장/식탁/소파에 **F키**로 숨기 → B가 그 가구를 **F키**로 조사 → A가 튀어나오면 몸으로 닿아서 잡기
 8. A가 B 집 가구를 **E키 꾹**으로 훔쳐서 A 집에 G키로 놓기 → 성공 알림/경험치, B 쪽에서 사라졌는지 확인. 들고 가다 B에게 닿으면 B 집에 떨어지는지도 확인

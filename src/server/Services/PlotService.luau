@@ -1,8 +1,8 @@
 --[[
-	PlotService: 맵 중앙을 둘러싼 집터(플롯) 12개를 만들고 플레이어에게 배정.
+	PlotService: 마을 배치도(MapLayout)대로 집터 12개를 만들고 플레이어에게 배정.
 
 	- 접속하면 빈 플롯 하나 배정, 나가면 플롯 비움(집이 사라짐).
-	- 플롯의 앞쪽(-Z 방향)은 맵 중앙(마트 자리)을 바라봄.
+	- 플롯의 앞쪽(-Z 방향, 대문)은 도로를 바라봄.
 	- 집 건물/개집/경비견은 HouseService가 집 단계에 맞춰 지음.
 ]]
 
@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
 
 export type Plot = {
 	index: number,
@@ -64,10 +65,8 @@ local function buildSign(parent: Instance, base: CFrame)
 end
 
 local function buildPlot(index: number): Plot
-	local angle = (index - 1) / Config.PLOT_COUNT * math.pi * 2
-	local position = Vector3.new(math.cos(angle), 0, math.sin(angle)) * Config.PLOT_RING_RADIUS
-	-- 앞쪽(-Z, LookVector)이 맵 중앙을 바라보도록
-	local cframe = CFrame.lookAt(position, Vector3.zero)
+	-- 앞쪽(-Z, LookVector)이 도로를 바라보도록
+	local cframe = MapLayout.plotCFrame(MapLayout.PLOTS[index])
 	local half = Config.PLOT_SIZE / 2
 
 	local model = Instance.new("Model")
@@ -137,7 +136,7 @@ local function refreshVisuals(plot: Plot)
 end
 
 function PlotService.init()
-	for i = 1, Config.PLOT_COUNT do
+	for i = 1, #MapLayout.PLOTS do
 		table.insert(plots, buildPlot(i))
 	end
 end

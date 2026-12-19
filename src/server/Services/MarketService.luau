@@ -1,5 +1,7 @@
 --[[
-	MarketService: 맵 한가운데 마트 건물 + 가구 진열대 + 구매 처리.
+	MarketService: 마을 양쪽 끝 마트 2곳 + 가구 진열대 + 구매 처리.
+	- 🛋 가구 마트(서쪽): 생활 가구 / 💎 가전·명품관(동쪽): 비싼 가전·명품
+	- 어느 마트에서 뭘 파는지는 FurnitureCatalog 의 shop 값
 
 	- 진열대 앞에서 E키 → 돈이 충분하면 차감하고 새 가구를 머리 위에 들게 됨
 	- 그대로 집까지 걸어가서 G키로 내려놓으면 내 가구
@@ -12,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
+local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
 local FurnitureBuilder = require(script.Parent.Parent.Modules.FurnitureBuilder)
 local DataService = require(script.Parent.DataService)
 local FurnitureService = require(script.Parent.FurnitureService)
@@ -121,16 +124,17 @@ local function buildStand(parent: Instance, def: FurnitureCatalog.ItemDef, posit
 	end)
 end
 
-local function buildMarket()
+local function buildMarket(mart: MapLayout.Mart)
 	local market = Instance.new("Model")
-	market.Name = "Market"
+	market.Name = "Market_" .. mart.id
 
 	local half = MARKET_SIZE / 2
+	local center = Vector3.new(mart.x, 0, mart.z)
 
 	makePart({
 		Name = "Floor",
 		Size = Vector3.new(MARKET_SIZE, 0.2, MARKET_SIZE),
-		CFrame = CFrame.new(0, 0.1, 0),
+		CFrame = CFrame.new(center + Vector3.new(0, 0.1, 0)),
 		Color = Color3.fromRGB(200, 195, 185),
 		Material = Enum.Material.Concrete,
 		Parent = market,
@@ -140,33 +144,43 @@ local function buildMarket()
 		makePart({
 			Name = "Pillar",
 			Size = Vector3.new(2, ROOF_HEIGHT, 2),
-			CFrame = CFrame.new(corner * (half - 1) + Vector3.new(0, ROOF_HEIGHT / 2, 0)),
+			CFrame = CFrame.new(center + corner * (half - 1) + Vector3.new(0, ROOF_HEIGHT / 2, 0)),
 			Color = Color3.fromRGB(240, 240, 240),
 			Parent = market,
 		})
 	end
 
+	local roofColor = if mart.shop == "luxury" then Color3.fromRGB(120, 70, 170) else Color3.fromRGB(220, 70, 60)
 	local roof = makePart({
 		Name = "Roof",
 		Size = Vector3.new(MARKET_SIZE + 2, 1, MARKET_SIZE + 2),
-		CFrame = CFrame.new(0, ROOF_HEIGHT + 0.5, 0),
-		Color = Color3.fromRGB(220, 70, 60),
+		CFrame = CFrame.new(center + Vector3.new(0, ROOF_HEIGHT + 0.5, 0)),
+		Color = roofColor,
 		Parent = market,
 	})
-	addBillboard(roof, 6, { "🛒 마트", "가구 팔아요" }, 600, true)
+	addBillboard(roof, 6, { mart.name, "가구 팔아요" }, 800, true)
 
 	local light = Instance.new("PointLight")
 	light.Range = 40
 	light.Brightness = 1.5
 	light.Parent = roof
 
-	local rows = math.ceil(#FurnitureCatalog.list / COLUMNS)
-	for i, def in ipairs(FurnitureCatalog.list) do
-		local col = (i - 1) % COLUMNS
-		local row = math.floor((i - 1) / COLUMNS)
-		local x = (col - (COLUMNS - 1) / 2) * SPACING_X
+	-- 이 마트에서 파는 가구만
+	local stock = {}
+	for _, def in ipairs(FurnitureCatalog.list) do
+		if def.shop == mart.shop then
+			table.insert(stock, def)
+		end
+	end
+
+	local columns = math.min(COLUMNS, #stock)
+	local rows = math.ceil(#stock / math.max(columns, 1))
+	for i, def in ipairs(stock) do
+		local col = (i - 1) % columns
+		local row = math.floor((i - 1) / columns)
+		local x = (col - (columns - 1) / 2) * SPACING_X
 		local z = (row - (rows - 1) / 2) * SPACING_Z
-		buildStand(market, def, Vector3.new(x, 0.2, z))
+		buildStand(market, def, center + Vector3.new(x, 0.2, z))
 	end
 
 	market.Parent = Workspace
@@ -174,7 +188,9 @@ end
 
 function MarketService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
 	notify = notifyFn
-	buildMarket()
+	for _, mart in ipairs(MapLayout.MARTS) do
+		buildMarket(mart)
+	end
 end
 
 return MarketService

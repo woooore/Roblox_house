@@ -10,9 +10,8 @@ Config.CURRENCY_NAME = "코인"
 Config.STARTING_MONEY = 1000
 
 -- 집(플롯)
-Config.PLOT_COUNT = 12 -- 서버 최대 인원과 동일하게
+-- 집터 위치/개수는 MapLayout.luau (12곳 = 서버 최대 인원)
 Config.PLOT_SIZE = 60 -- 한 변 길이 (stud)
-Config.PLOT_RING_RADIUS = 150 -- 맵 중앙에서 집까지 거리
 Config.PLOT_ZONE_HEIGHT = 60 -- 이 높이 안에 있어야 "집 안"으로 판정
 
 -- 침입

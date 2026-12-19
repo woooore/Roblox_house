@@ -1,0 +1,156 @@
+--[[
+	TownService: 마을 꾸미기 — 도로, 차선, 가로등, 나무.
+	배치는 src/shared/MapLayout.luau
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
+
+local TownService = {}
+
+local ROAD_COLOR = Color3.fromRGB(70, 70, 75)
+local LINE_COLOR = Color3.fromRGB(255, 220, 90)
+
+local function makePart(parent: Instance, props: { [string]: any }): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in pairs(props) do
+		(part :: any)[key] = value
+	end
+	part.Parent = parent
+	return part
+end
+
+local function buildRoads(parent: Instance)
+	for _, road in ipairs(MapLayout.ROADS) do
+		makePart(parent, {
+			Name = "Road",
+			Size = Vector3.new(road.sizeX, 0.2, road.sizeZ),
+			CFrame = CFrame.new(road.x, 0.1, road.z),
+			Color = ROAD_COLOR,
+			Material = Enum.Material.Asphalt,
+		})
+
+		-- 가운데 점선 (긴 도로만)
+		local length = math.max(road.sizeX, road.sizeZ)
+		if length > 100 then
+			local alongX = road.sizeX > road.sizeZ
+			local start = -length / 2 + 6
+			local pos = start
+			while pos < length / 2 - 6 do
+				local offset = if alongX then Vector3.new(pos, 0, 0) else Vector3.new(0, 0, pos)
+				makePart(parent, {
+					Name = "Line",
+					Size = if alongX then Vector3.new(6, 0.05, 0.6) else Vector3.new(0.6, 0.05, 6),
+					CFrame = CFrame.new(road.x, 0.22, road.z) + offset,
+					Color = LINE_COLOR,
+					Material = Enum.Material.SmoothPlastic,
+					CanCollide = false,
+				})
+				pos += 14
+			end
+		end
+	end
+end
+
+local function buildLamp(parent: Instance, position: Vector3)
+	makePart(parent, {
+		Name = "LampPole",
+		Size = Vector3.new(0.6, 12, 0.6),
+		CFrame = CFrame.new(position + Vector3.new(0, 6, 0)),
+		Color = Color3.fromRGB(40, 40, 45),
+		Material = Enum.Material.Metal,
+	})
+	local head = makePart(parent, {
+		Name = "LampHead",
+		Size = Vector3.new(1.6, 1, 1.6),
+		CFrame = CFrame.new(position + Vector3.new(0, 12.5, 0)),
+		Color = Color3.fromRGB(255, 240, 200),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Range = 30
+	light.Brightness = 1
+	light.Color = Color3.fromRGB(255, 230, 180)
+	light.Parent = head
+end
+
+local function buildTree(parent: Instance, position: Vector3, scale: number)
+	makePart(parent, {
+		Name = "Trunk",
+		Size = Vector3.new(1.5, 7, 1.5) * scale,
+		CFrame = CFrame.new(position + Vector3.new(0, 3.5 * scale, 0)),
+		Color = Color3.fromRGB(110, 75, 45),
+		Material = Enum.Material.Wood,
+	})
+	makePart(parent, {
+		Name = "Leaves",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(8, 8, 8) * scale,
+		CFrame = CFrame.new(position + Vector3.new(0, 9 * scale, 0)),
+		Color = Color3.fromRGB(60, 140, 60),
+		Material = Enum.Material.Grass,
+		CanCollide = false,
+	})
+end
+
+-- 이 위치가 집터/도로/마트와 겹치는지
+local function isBlocked(x: number, z: number, margin: number): boolean
+	local half = Config.PLOT_SIZE / 2 + margin
+	for _, spot in ipairs(MapLayout.PLOTS) do
+		if math.abs(x - spot.x) < half and math.abs(z - spot.z) < half then
+			return true
+		end
+	end
+	for _, road in ipairs(MapLayout.ROADS) do
+		if math.abs(x - road.x) < road.sizeX / 2 + margin and math.abs(z - road.z) < road.sizeZ / 2 + margin then
+			return true
+		end
+	end
+	for _, mart in ipairs(MapLayout.MARTS) do
+		if math.abs(x - mart.x) < 40 + margin and math.abs(z - mart.z) < 40 + margin then
+			return true
+		end
+	end
+	return false
+end
+
+local function buildDecorations(parent: Instance)
+	-- 가로등: 북쪽/남쪽 길 바깥쪽을 따라, 집과 집 사이 틈에
+	for x = -245, 245, 70 do
+		for _, z in ipairs({ -80 - 15, 80 + 15 }) do
+			if not isBlocked(x, z, 0) then
+				buildLamp(parent, Vector3.new(x, 0, z))
+			end
+		end
+	end
+
+	-- 나무: 격자로 훑으면서 빈 곳에만 (매번 같은 모양이 되도록 고정 시드)
+	local random = Random.new(20261219)
+	local bounds = MapLayout.BOUNDS
+	for x = bounds.minX + 10, bounds.maxX - 10, 22 do
+		for z = bounds.minZ + 10, bounds.maxZ - 10, 22 do
+			local jx = x + random:NextNumber(-6, 6)
+			local jz = z + random:NextNumber(-6, 6)
+			if random:NextNumber() < 0.55 and not isBlocked(jx, jz, 5) then
+				buildTree(parent, Vector3.new(jx, 0, jz), random:NextNumber(0.8, 1.3))
+			end
+		end
+	end
+end
+
+function TownService.init()
+	local town = Instance.new("Folder")
+	town.Name = "Town"
+	buildRoads(town)
+	buildDecorations(town)
+	town.Parent = Workspace
+end
+
+return TownService

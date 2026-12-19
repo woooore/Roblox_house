@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Services = script.Services
 local DataService = require(Services.DataService)
 local PlotService = require(Services.PlotService)
+local TownService = require(Services.TownService)
 local FurnitureService = require(Services.FurnitureService)
 local MarketService = require(Services.MarketService)
 local IntrusionService = require(Services.IntrusionService)
@@ -39,6 +40,7 @@ local function notify(player: Player, message: string, kind: string?)
 end
 
 DataService.init()
+TownService.init()
 PlotService.init()
 FurnitureService.init(notify, dropRemote)
 HideService.init(notify, exitHideRemote) -- loadPlot 전에 초기화해야 가구에 숨기 프롬프트가 붙음
@@ -78,7 +80,7 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("HouseStage", HouseService.getStage(plot))
 	end
 	sendHome(player)
-	notify(player, "환영해요! 여기가 당신의 집터예요 🐶 가운데 마트에서 가구를 사보세요", "info")
+	notify(player, "환영해요! 여기가 당신의 집터예요 🐶 오른쪽 위 지도에서 마트(🛒)를 찾아 가구를 사보세요", "info")
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

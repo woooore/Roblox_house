@@ -5,6 +5,7 @@
 ## 문서
 - [게임 기획서](docs/기획서.md)
 - [개발환경 설치 가이드](docs/개발환경_설치가이드.md)
+- [현질 상품 등록 가이드](docs/현질_상품_등록가이드.md) ← 실제로 팔려면 상품 ID 넣어야 함
 
 ## 폴더 구조
 ```
@@ -13,6 +14,7 @@ src/
 │  ├─ Config.luau          밸런스 수치 (돈, 레벨, 거리, 무게 등)
 │  ├─ FurnitureCatalog     가구 목록 (이름, 가격, 무게, 모양)
 │  ├─ HouseStages          집 확장 단계 (가격, 크기, 경비)
+│  ├─ Monetization         현질 상품 목록 (ID, 가격) + 수익/경험치 배수 계산
 │  └─ Util.luau            숫자 포맷 등
 ├─ server/                 → ServerScriptService.Server
 │  ├─ init.server.luau     서버 시작점
@@ -23,6 +25,7 @@ src/
 │     ├─ PlotService       집터 12개 생성, 배정/해제
 │     ├─ HouseService      집 단계별 건물 짓기, 표지판에서 확장 판매
 │     ├─ SecurityService   알림벨 / CCTV / 경비견
+│     ├─ MonetizationService 게임패스 확인, 개발자 상품 결제 지급
 │     ├─ FurnitureService  가구 들기/내려놓기/부딪히면 떨어뜨리기
 │     ├─ MarketService     중앙 마트 건물, 진열대, 구매
 │     ├─ HideService       가구에 숨기/나오기, 집주인 조사로 들키기
@@ -32,6 +35,7 @@ src/
    ├─ CarryController      G키로 내려놓기
    ├─ HideController       F키로 숨은 곳에서 나오기
    ├─ SecurityController   CCTV에 찍힌 도둑 내 화면에 표시
+   ├─ UI/Shop.luau         🛒 상점 화면
    ├─ PromptFilter         가구 프롬프트를 나에게 해당되는 것만 보이게
    └─ UI/Hud.luau          돈/레벨/침입 배너/알림 UI
 ```
@@ -70,4 +74,6 @@ src/
 - [x] M3: 가구에 숨기 / 나오기 / 집주인이 조사해서 찾기
 - [x] M4: 남의 집 가구 훔치기 (경보 알림, 도난품 빨간 테두리, 내 집에 놓으면 성공 + 경험치, 잡히면 되찾음)
 - [x] M5: 집 확장 4단계 (오두막~저택) + 경비 시스템 (알림벨, CCTV, 경비견)
-- [ ] M6: 게임패스·개발자 상품, 레벨별 서버 매칭
+- [x] M6: 게임패스 3종 + 개발자 상품 4종, 상점 UI, 효과 표시 (상품 ID는 등록 후 입력 필요)
+- [ ] 레벨별 서버 매칭
+- [ ] M7: 사운드, 이펙트, 튜토리얼, 밸런스

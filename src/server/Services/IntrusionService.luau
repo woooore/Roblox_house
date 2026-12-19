@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 local FurnitureService = require(script.Parent.FurnitureService)
@@ -162,7 +163,7 @@ local function tickPlayer(player: Player, dt: number)
 
 	-- 돈 쌓기
 	local level = player:GetAttribute("Level") or 1
-	state.pending += Config.incomePerSecond(level) * dt
+	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * dt
 	state.pendingXp += Config.XP_PER_SECOND * dt
 	player:SetAttribute("PendingMoney", math.floor(state.pending))
 

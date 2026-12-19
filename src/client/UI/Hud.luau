@@ -9,6 +9,8 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
+local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 
@@ -87,6 +89,19 @@ function Hud.start()
 	xpFill.BorderSizePixel = 0
 	xpFill.Parent = xpBack
 	corner(xpFill, 4)
+
+	-- 돈 표시 아래: 적용 중인 효과 (패스, 부스트)
+	local buffLabel = label({
+		Name = "Buffs",
+		Size = UDim2.fromOffset(300, 26),
+		Position = UDim2.fromOffset(14, 104),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = false,
+		TextSize = 15,
+		TextStrokeTransparency = 0.4,
+		Text = "",
+		Parent = gui,
+	})
 
 	-- 위쪽 가운데: 침입 중 배너
 	local banner = Instance.new("Frame")
@@ -198,7 +213,8 @@ function Hud.start()
 		local owner = player:GetAttribute("IntrudingOwner")
 		if owner then
 			banner.Visible = true
-			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중", owner)
+			local perSecond = Config.incomePerSecond(player:GetAttribute("Level") or 1) * Monetization.incomeMultiplier(player)
+			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중 (초당 +%s)", owner, Util.formatNumber(perSecond))
 			bannerAmount.Text = string.format(
 				"+%s %s  (밖으로 나가야 확정!)",
 				Util.formatNumber(player:GetAttribute("PendingMoney") or 0),
@@ -230,6 +246,31 @@ function Hud.start()
 		player:GetAttributeChangedSignal(name):Connect(refreshCarry)
 	end
 	refreshCarry()
+
+	local function refreshBuffs()
+		local parts = {}
+		if Monetization.hasPass(player, "IncomeX2") then
+			table.insert(parts, "💰수익x2")
+		end
+		if Monetization.hasPass(player, "XpX2") then
+			table.insert(parts, "⭐경험치x2")
+		end
+		if Monetization.hasPass(player, "Strong") then
+			table.insert(parts, "💪힘+" .. Monetization.STRONG_BONUS)
+		end
+		local boostUntil = player:GetAttribute("XpBoostUntil")
+		local remaining = if type(boostUntil) == "number" then math.floor(boostUntil - Workspace:GetServerTimeNow()) else 0
+		if remaining > 0 then
+			table.insert(parts, string.format("⚡부스트 %d:%02d", remaining // 60, remaining % 60))
+		end
+		buffLabel.Text = table.concat(parts, "  ")
+	end
+	task.spawn(function()
+		while true do
+			refreshBuffs()
+			task.wait(1)
+		end
+	end)
 
 	for _, name in ipairs({ "Money", "Level", "Xp" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)

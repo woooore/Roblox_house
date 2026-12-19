@@ -1,0 +1,216 @@
+--[[
+	Shop: 로벅스 상점 화면. 왼쪽 위 "🛒 상점" 버튼으로 열고 닫음.
+	구매 창은 로블록스 기본 결제 창이 뜨고, 실제 지급은 서버(MonetizationService)가 함.
+]]
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
+
+local player = Players.LocalPlayer
+
+local Shop = {}
+
+local function corner(parent: Instance, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function text(parent: Instance, props: { [string]: any }): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBold
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	for key, value in pairs(props) do
+		(l :: any)[key] = value
+	end
+	l.Parent = parent
+	return l
+end
+
+function Shop.start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Shop"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 5
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- 열기 버튼 (돈 표시 아래)
+	local openButton = Instance.new("TextButton")
+	openButton.Name = "OpenShop"
+	openButton.Size = UDim2.fromOffset(110, 36)
+	openButton.Position = UDim2.fromOffset(12, 140)
+	openButton.BackgroundColor3 = Color3.fromRGB(0, 162, 255)
+	openButton.Font = Enum.Font.GothamBold
+	openButton.TextSize = 18
+	openButton.TextColor3 = Color3.new(1, 1, 1)
+	openButton.Text = "🛒 상점"
+	openButton.Parent = gui
+	corner(openButton, 8)
+
+	-- 상점 창
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(500, 460)
+	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+	panel.Visible = false
+	panel.Parent = gui
+	corner(panel, 12)
+
+	text(panel, {
+		Size = UDim2.new(1, -60, 0, 40),
+		Position = UDim2.fromOffset(16, 8),
+		TextSize = 24,
+		Text = "🛒 상점",
+	})
+
+	local close = Instance.new("TextButton")
+	close.Size = UDim2.fromOffset(36, 36)
+	close.Position = UDim2.new(1, -46, 0, 10)
+	close.BackgroundColor3 = Color3.fromRGB(70, 70, 80)
+	close.Font = Enum.Font.GothamBold
+	close.TextSize = 18
+	close.TextColor3 = Color3.new(1, 1, 1)
+	close.Text = "X"
+	close.Parent = panel
+	corner(close, 8)
+
+	local status = text(panel, {
+		Size = UDim2.new(1, -32, 0, 24),
+		Position = UDim2.new(0, 16, 1, -32),
+		TextSize = 14,
+		TextColor3 = Color3.fromRGB(255, 214, 102),
+		Text = "",
+	})
+
+	local list = Instance.new("ScrollingFrame")
+	list.Size = UDim2.new(1, -32, 1, -100)
+	list.Position = UDim2.fromOffset(16, 56)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 6
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.Parent = panel
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+
+	local order = 0
+	local passButtons: { [string]: TextButton } = {}
+
+	local function header(title: string)
+		order += 1
+		text(list, {
+			Size = UDim2.new(1, -10, 0, 26),
+			TextSize = 18,
+			TextColor3 = Color3.fromRGB(180, 180, 200),
+			Text = title,
+			LayoutOrder = order,
+		})
+	end
+
+	local function row(name: string, description: string, robux: number, onBuy: () -> ()): TextButton
+		order += 1
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.new(1, -10, 0, 64)
+		frame.BackgroundColor3 = Color3.fromRGB(45, 45, 56)
+		frame.LayoutOrder = order
+		frame.Parent = list
+		corner(frame, 8)
+
+		text(frame, {
+			Size = UDim2.new(1, -150, 0, 26),
+			Position = UDim2.fromOffset(12, 6),
+			TextSize = 18,
+			Text = name,
+		})
+		text(frame, {
+			Size = UDim2.new(1, -150, 0, 24),
+			Position = UDim2.fromOffset(12, 34),
+			TextSize = 13,
+			Font = Enum.Font.Gotham,
+			TextColor3 = Color3.fromRGB(190, 190, 205),
+			TextWrapped = true,
+			Text = description,
+		})
+
+		local button = Instance.new("TextButton")
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Size = UDim2.fromOffset(120, 40)
+		button.Position = UDim2.new(1, -12, 0.5, 0)
+		button.BackgroundColor3 = Color3.fromRGB(0, 176, 111)
+		button.Font = Enum.Font.GothamBold
+		button.TextSize = 16
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.Text = string.format("R$ %d", robux)
+		button.Parent = frame
+		corner(button, 8)
+		button.Activated:Connect(onBuy)
+		return button
+	end
+
+	local function notReady()
+		status.Text = "아직 준비 중인 상품이에요 (상품 ID 미설정)"
+	end
+
+	header("영구 패스 (한 번 사면 계속)")
+	for _, pass in ipairs(Monetization.PASSES) do
+		passButtons[pass.key] = row(pass.name, pass.description, pass.robux, function()
+			if Monetization.hasPass(player, pass.key) then
+				return
+			end
+			if pass.id == 0 then
+				notReady()
+				return
+			end
+			status.Text = ""
+			MarketplaceService:PromptGamePassPurchase(player, pass.id)
+		end)
+	end
+
+	header("아이템 (여러 번 구매 가능)")
+	for _, product in ipairs(Monetization.PRODUCTS) do
+		row(product.name, product.description, product.robux, function()
+			if product.id == 0 then
+				notReady()
+				return
+			end
+			status.Text = ""
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end)
+	end
+
+	-- 보유 중인 패스 표시
+	local function refreshOwned()
+		for key, button in pairs(passButtons) do
+			if Monetization.hasPass(player, key) then
+				button.Text = "보유 중 ✓"
+				button.BackgroundColor3 = Color3.fromRGB(80, 80, 90)
+				button.AutoButtonColor = false
+			end
+		end
+	end
+	for _, pass in ipairs(Monetization.PASSES) do
+		player:GetAttributeChangedSignal("Pass_" .. pass.key):Connect(refreshOwned)
+	end
+	refreshOwned()
+
+	openButton.Activated:Connect(function()
+		panel.Visible = not panel.Visible
+		status.Text = ""
+	end)
+	close.Activated:Connect(function()
+		panel.Visible = false
+	end)
+end
+
+return Shop

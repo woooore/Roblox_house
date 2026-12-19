@@ -1,0 +1,120 @@
+--[[
+	MonetizationService: 로벅스 결제 처리.
+
+	- 게임패스: 접속할 때 보유 여부 확인 → Pass_<key> Attribute로 표시
+	  게임 안에서 사면 PromptGamePassPurchaseFinished로 바로 적용
+	- 개발자 상품: ProcessReceipt에서 지급
+	  · 같은 영수증은 두 번 지급하지 않음 (ProcessedReceipts에 기록)
+	  · 지급 후 바로 저장, 저장 실패 시 NotProcessedYet → 로블록스가 나중에 다시 시도
+	- 효과 계산은 src/shared/Monetization.luau (수익 배수, 경험치 배수)
+	  힘은 Strength Attribute → FurnitureService가 이동속도 계산에 사용
+]]
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
+local DataService = require(script.Parent.DataService)
+local FurnitureService = require(script.Parent.FurnitureService)
+
+local MonetizationService = {}
+
+local MAX_RECEIPTS = 50
+
+local notify: (player: Player, message: string, kind: string?) -> () = function() end
+
+local function grantPass(player: Player, pass: Monetization.Pass)
+	player:SetAttribute("Pass_" .. pass.key, true)
+	if pass.key == "Strong" then
+		player:SetAttribute("Strength", Config.BASE_STRENGTH + Monetization.STRONG_BONUS)
+	end
+end
+
+-- 접속 시 게임패스 보유 확인
+function MonetizationService.loadPasses(player: Player)
+	local studioTest = Config.STUDIO_GRANT_ALL_PASSES and RunService:IsStudio()
+	for _, pass in ipairs(Monetization.PASSES) do
+		if studioTest then
+			grantPass(player, pass)
+		elseif pass.id ~= 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+			end)
+			if ok and owns then
+				grantPass(player, pass)
+			elseif not ok then
+				warn("[Monetization] 게임패스 확인 실패:", pass.key, owns)
+			end
+		end
+	end
+end
+
+local function grantProduct(player: Player, product: Monetization.Product)
+	if product.coins then
+		DataService.addMoney(player, product.coins)
+		notify(player, string.format("구매 완료! +%s %s", Util.formatNumber(product.coins), Config.CURRENCY_NAME), "success")
+	end
+	if product.boostMinutes then
+		DataService.addXpBoost(player, product.boostMinutes * 60)
+		notify(player, string.format("⚡ 경험치 2배 부스트 %d분 추가!", product.boostMinutes), "level")
+	end
+end
+
+local function processReceipt(receipt): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	if not player then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- 다음 접속 때 다시 시도됨
+	end
+	local data = DataService.get(player)
+	if not data then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- 데이터 로딩 전
+	end
+
+	local purchaseId = tostring(receipt.PurchaseId)
+	if table.find(data.ProcessedReceipts, purchaseId) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted -- 이미 지급함
+	end
+
+	local product = Monetization.getProductById(receipt.ProductId)
+	if not product then
+		warn("[Monetization] 모르는 상품 ID:", receipt.ProductId)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	grantProduct(player, product)
+
+	table.insert(data.ProcessedReceipts, purchaseId)
+	while #data.ProcessedReceipts > MAX_RECEIPTS do
+		table.remove(data.ProcessedReceipts, 1)
+	end
+
+	if not DataService.save(player) then
+		-- 메모리엔 지급 + 영수증 기록됨 → 재시도 때 중복 지급 안 됨
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+function MonetizationService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
+	notify = notifyFn
+
+	MarketplaceService.ProcessReceipt = processReceipt
+
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		if not purchased then
+			return
+		end
+		local pass = Monetization.getPassById(passId)
+		if pass then
+			grantPass(player, pass)
+			notify(player, string.format("%s 구매 완료! 영구 적용돼요 🎉", pass.name), "level")
+			FurnitureService.refreshSpeed(player) -- 힘 패스면 들고 있는 속도 바로 반영
+		end
+	end)
+end
+
+return MonetizationService

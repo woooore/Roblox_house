@@ -3,6 +3,7 @@
 ]]
 
 local Hud = require(script.UI.Hud)
+local Shop = require(script.UI.Shop)
 local CarryController = require(script.CarryController)
 local HideController = require(script.HideController)
 local PromptFilter = require(script.PromptFilter)
@@ -11,6 +12,7 @@ local SecurityController = require(script.SecurityController)
 -- 각자 기다리는 게 있어서 서로 막지 않게 따로 실행
 task.spawn(PromptFilter.start)
 task.spawn(Hud.start)
+task.spawn(Shop.start)
 task.spawn(CarryController.start)
 task.spawn(HideController.start)
 task.spawn(SecurityController.start)

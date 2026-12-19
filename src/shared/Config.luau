@@ -45,6 +45,10 @@ Config.CCTV_SHOW_TIME = 3 -- 한 번 보여줄 때 표시 시간 (초)
 Config.DOG_SPEED = 13 -- 경비견 속도 (플레이어 기본 16보다 느림, 무거운 걸 들면 잡힘)
 Config.DOG_CATCH_DISTANCE = 3.5
 
+-- 현질 테스트
+-- true로 바꾸면 Studio에서만 모든 게임패스를 가진 것처럼 테스트 가능 (실제 서버에선 무시됨)
+Config.STUDIO_GRANT_ALL_PASSES = false
+
 -- 저장
 Config.DATASTORE_NAME = "PlayerData_v1"
 Config.AUTOSAVE_INTERVAL = 120 -- 초

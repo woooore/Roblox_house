@@ -446,6 +446,14 @@ function FurnitureService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
 
+-- 힘이 바뀌었을 때 들고 있는 가구 기준으로 속도 다시 계산
+function FurnitureService.refreshSpeed(player: Player)
+	local item = carrying[player]
+	if item then
+		applySpeed(player, item.def)
+	end
+end
+
 -- 가구가 새로 만들어질 때마다 호출됨
 function FurnitureService.onItemCreated(handler: (item: Item) -> ())
 	table.insert(createdHandlers, handler)

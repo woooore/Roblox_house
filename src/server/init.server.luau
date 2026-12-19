@@ -14,6 +14,7 @@ local IntrusionService = require(Services.IntrusionService)
 local HideService = require(Services.HideService)
 local HouseService = require(Services.HouseService)
 local SecurityService = require(Services.SecurityService)
+local MonetizationService = require(Services.MonetizationService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -45,6 +46,7 @@ MarketService.init(notify)
 IntrusionService.init(notify)
 HouseService.init(notify)
 SecurityService.init(notify, cctvRemote)
+MonetizationService.init(notify)
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)
@@ -67,6 +69,7 @@ local function onPlayerAdded(player: Player)
 	if player.Parent == nil then
 		return
 	end
+	MonetizationService.loadPasses(player)
 
 	local plot = PlotService.assign(player)
 	if plot then

@@ -10,6 +10,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
 
 export type PlayerData = {
 	Money: number,
@@ -17,6 +18,8 @@ export type PlayerData = {
 	Xp: number,
 	HouseStage: number,
 	Furniture: { any },
+	XpBoostUntil: number, -- 경험치 부스트 끝나는 시각 (os.time)
+	ProcessedReceipts: { string }, -- 이미 지급한 결제 영수증 (중복 지급 방지)
 }
 
 type Profile = {
@@ -36,6 +39,8 @@ local function defaultData(): PlayerData
 		Xp = 0,
 		HouseStage = 0,
 		Furniture = {},
+		XpBoostUntil = 0,
+		ProcessedReceipts = {},
 	}
 end
 
@@ -47,6 +52,7 @@ local function syncAttributes(player: Player, data: PlayerData)
 	player:SetAttribute("Money", data.Money)
 	player:SetAttribute("Level", data.Level)
 	player:SetAttribute("Xp", data.Xp)
+	player:SetAttribute("XpBoostUntil", data.XpBoostUntil)
 end
 
 local function withRetries<T>(fn: () -> T, tries: number): (boolean, T | string)
@@ -133,10 +139,14 @@ function DataService.load(player: Player)
 	player:SetAttribute("DataLoaded", true)
 end
 
-function DataService.save(player: Player)
+-- 저장. 성공했거나 저장이 꺼진 상태(Studio 등)면 true, 실패하면 false
+function DataService.save(player: Player): boolean
 	local profile = profiles[player]
-	if not profile or not profile.canSave or not store then
-		return
+	if not profile then
+		return false
+	end
+	if not profile.canSave or not store then
+		return true
 	end
 	local ok, err = withRetries(function()
 		(store :: DataStore):SetAsync(keyFor(player), profile.data, { player.UserId })
@@ -144,7 +154,9 @@ function DataService.save(player: Player)
 	end, 3)
 	if not ok then
 		warn("[DataService] 저장 실패:", player.Name, err)
+		return false
 	end
+	return true
 end
 
 function DataService.release(player: Player)
@@ -177,13 +189,24 @@ function DataService.trySpend(player: Player, amount: number): boolean
 	return true
 end
 
+-- 경험치 2배 부스트 시간 추가 (남은 시간에 누적)
+function DataService.addXpBoost(player: Player, seconds: number)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	data.XpBoostUntil = math.max(os.time(), data.XpBoostUntil or 0) + seconds
+	syncAttributes(player, data)
+end
+
 -- 경험치 추가 + 레벨업 처리. 레벨업 했으면 올라간 레벨 수를 반환.
 function DataService.addXp(player: Player, amount: number): number
 	local data = DataService.get(player)
 	if not data then
 		return 0
 	end
-	data.Xp += math.floor(amount)
+	-- 게임패스/부스트 배수 적용
+	data.Xp += math.floor(amount * Monetization.xpMultiplier(player, os.time()))
 	local levelsGained = 0
 	while data.Xp >= Config.xpToNext(data.Level) do
 		data.Xp -= Config.xpToNext(data.Level)

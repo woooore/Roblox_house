@@ -17,7 +17,7 @@ Config.PLOT_ZONE_HEIGHT = 60 -- 이 높이 안에 있어야 "집 안"으로 판�
 
 -- 침입
 Config.INCOME_PER_LEVEL = 100 -- 침입 중 초당 수익 = 레벨 × 이 값
-Config.XP_PER_SECOND = 1 -- 침입 성공 시 머문 1초당 경험치
+Config.XP_PER_SECOND = 1 -- 침입 중 1초당 쌓이는 경험치 (나가면 확정, 잡히면 집주인에게)
 Config.CATCH_DISTANCE = 5 -- 집주인과 도둑이 이 거리 안이면 "닿음"
 Config.CATCH_XP = 20 -- 도둑을 잡은 집주인이 받는 경험치
 Config.KICK_COOLDOWN = 10 -- 쫓겨난 뒤 같은 집에 다시 못 들어가는 시간 (초)
@@ -38,6 +38,10 @@ Config.DROPPED_DESPAWN = 300 -- 길바닥에 떨어진 가구는 5분 뒤 사라
 Config.STEAL_HOLD_BASE = 0.6 -- 훔치기 키를 꾹 눌러야 하는 기본 시간 (초)
 Config.STEAL_HOLD_PER_WEIGHT = 0.15 -- 무게 1당 추가 시간 → 황금 동상(18)은 3.3초
 Config.STEAL_XP_PER_WEIGHT = 10 -- 훔친 가구를 내 집에 놓으면 무게 × 10 XP (최소 10)
+
+-- 집 꾸미기 경험치 (집이 커지고 가구가 많아질수록 레벨업)
+Config.PURCHASE_XP_RATE = 0.01 -- 가구 구매: 가격의 1% (최소 5) → 침대 80, 황금 동상 2000
+Config.UPGRADE_XP_RATE = 0.02 -- 집 확장: 가격의 2% → 오두막 100, 원룸 600, 2층 3000, 저택 16000
 
 -- 경비 시스템
 Config.CCTV_INTERVAL = 15 -- CCTV가 도둑 위치를 집주인에게 보여주는 주기 (초)
@@ -69,6 +73,14 @@ end
 
 function Config.stealXp(weight: number): number
 	return math.max(10, weight * Config.STEAL_XP_PER_WEIGHT)
+end
+
+function Config.purchaseXp(price: number): number
+	return math.max(5, math.floor(price * Config.PURCHASE_XP_RATE))
+end
+
+function Config.upgradeXp(price: number): number
+	return math.floor(price * Config.UPGRADE_XP_RATE)
 end
 
 -- 레벨 n → n+1 에 필요한 경험치: 100, 240, 580, 1380, ...

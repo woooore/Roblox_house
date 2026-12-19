@@ -64,6 +64,7 @@ local function setIntruding(player: Player, state: State, plot: PlotService.Plot
 	state.pending = 0
 	state.pendingXp = 0
 	player:SetAttribute("PendingMoney", 0)
+	player:SetAttribute("PendingXp", 0)
 	player:SetAttribute("IntrudingOwner", if plot and plot.owner then plot.owner.DisplayName else nil)
 end
 
@@ -74,7 +75,7 @@ local function bank(player: Player, state: State)
 	if amount > 0 then
 		DataService.addMoney(player, amount)
 		local levels = DataService.addXp(player, xp)
-		notify(player, string.format("탈출 성공! +%s %s", Util.formatNumber(amount), Config.CURRENCY_NAME), "success")
+		notify(player, string.format("탈출 성공! +%s %s, +%d XP", Util.formatNumber(amount), Config.CURRENCY_NAME, xp), "success")
 		if levels > 0 then
 			notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
 		end
@@ -94,15 +95,17 @@ end
 local function caught(thief: Player, state: State, owner: Player, catcherName: string?)
 	local plot = state.plot :: PlotService.Plot
 	local amount = math.floor(state.pending)
+	local stolenXp = math.floor(state.pendingXp)
 
+	-- 도둑이 쌓던 코인 + 경험치는 전부 집주인에게 몰수 (+ 검거 보너스 경험치)
 	if amount > 0 then
 		DataService.addMoney(owner, amount)
 	end
-	local levels = DataService.addXp(owner, Config.CATCH_XP)
+	local levels = DataService.addXp(owner, stolenXp + Config.CATCH_XP)
 
 	local byWhom = catcherName or (owner.DisplayName .. "님")
-	notify(thief, string.format("%s에게 잡혔어요! -%s %s", byWhom, Util.formatNumber(amount), Config.CURRENCY_NAME), "fail")
-	notify(owner, string.format("%s도둑 %s 검거! +%s %s", if catcherName then catcherName .. " 활약! " else "", thief.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME), "success")
+	notify(thief, string.format("%s에게 잡혔어요! -%s %s, -%d XP 몰수", byWhom, Util.formatNumber(amount), Config.CURRENCY_NAME, stolenXp), "fail")
+	notify(owner, string.format("%s도둑 %s 검거! +%s %s, +%d XP", if catcherName then catcherName .. " 활약! " else "", thief.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME, stolenXp + Config.CATCH_XP), "success")
 	if levels > 0 then
 		notify(owner, "레벨 업! Lv." .. tostring(owner:GetAttribute("Level")), "level")
 	end
@@ -166,6 +169,7 @@ local function tickPlayer(player: Player, dt: number)
 	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * dt
 	state.pendingXp += Config.XP_PER_SECOND * dt
 	player:SetAttribute("PendingMoney", math.floor(state.pending))
+	player:SetAttribute("PendingXp", math.floor(state.pendingXp))
 
 	-- 집주인에게 닿았는지
 	if player:GetAttribute("Hidden") then

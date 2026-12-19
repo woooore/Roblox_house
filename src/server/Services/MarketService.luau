@@ -79,7 +79,12 @@ local function buy(player: Player, def: FurnitureCatalog.ItemDef)
 		DataService.addMoney(player, def.price) -- 환불
 		return
 	end
-	notify(player, string.format("%s 구매! 집까지 들고 가서 G키로 내려놓으세요", def.name), "success")
+	local xp = Config.purchaseXp(def.price)
+	local levels = DataService.addXp(player, xp)
+	notify(player, string.format("%s 구매! (+%d XP) 집까지 들고 가서 G키로 내려놓으세요", def.name, xp), "success")
+	if levels > 0 then
+		notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+	end
 end
 
 local function buildStand(parent: Instance, def: FurnitureCatalog.ItemDef, position: Vector3)

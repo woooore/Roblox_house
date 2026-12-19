@@ -107,7 +107,7 @@ function Hud.start()
 	local banner = Instance.new("Frame")
 	banner.Name = "IntrusionBanner"
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Size = UDim2.fromOffset(380, 64)
+	banner.Size = UDim2.fromOffset(470, 64)
 	banner.Position = UDim2.new(0.5, 0, 0, 12)
 	banner.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
 	banner.BackgroundTransparency = 0.15
@@ -216,9 +216,10 @@ function Hud.start()
 			local perSecond = Config.incomePerSecond(player:GetAttribute("Level") or 1) * Monetization.incomeMultiplier(player)
 			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중 (초당 +%s)", owner, Util.formatNumber(perSecond))
 			bannerAmount.Text = string.format(
-				"+%s %s  (밖으로 나가야 확정!)",
+				"+%s %s · +%d XP  (나가야 확정! 잡히면 몰수)",
 				Util.formatNumber(player:GetAttribute("PendingMoney") or 0),
-				Config.CURRENCY_NAME
+				Config.CURRENCY_NAME,
+				player:GetAttribute("PendingXp") or 0
 			)
 		else
 			banner.Visible = false
@@ -275,7 +276,7 @@ function Hud.start()
 	for _, name in ipairs({ "Money", "Level", "Xp" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)
 	end
-	for _, name in ipairs({ "IntrudingOwner", "PendingMoney" }) do
+	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshBanner)
 	end
 	refreshStats()

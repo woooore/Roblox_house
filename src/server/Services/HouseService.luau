@@ -273,7 +273,12 @@ local function upgrade(player: Player, plot: PlotService.Plot)
 	data.HouseStage = nextNumber
 	player:SetAttribute("HouseStage", nextNumber)
 	HouseService.build(plot)
-	notify(player, string.format("🏠 %s(으)로 확장했어요!", nextStage.name), "level")
+	local xp = Config.upgradeXp(nextStage.price)
+	local levels = DataService.addXp(player, xp)
+	notify(player, string.format("🏠 %s(으)로 확장했어요! (+%s XP)", nextStage.name, Util.formatNumber(xp)), "level")
+	if levels > 0 then
+		notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+	end
 
 	-- 새로 생긴 경비 안내
 	local before = HouseStages.get(current).security

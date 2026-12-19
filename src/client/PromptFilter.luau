@@ -3,6 +3,7 @@
 
 	프롬프트 Role (서버가 Attribute로 붙임):
 	- pickup : 길바닥 가구 → 누구나 / 집에 놓인 가구 → 그 집 주인만
+	- steal  : 남의 집에 놓인 가구, 아무도 안 숨어 있을 때, 내가 빈손일 때 (꾹 누르는 시간 = 무게)
 	- hide   : 남의 집에 놓인 숨을 수 있는 가구, 비어 있을 때, 내가 빈손이고 안 숨어 있을 때
 	- search : 내 집에 놓인 숨을 수 있는 가구 → 집주인만
 
@@ -40,6 +41,12 @@ local function shouldShow(prompt: ProximityPrompt): boolean
 
 	if role == "pickup" then
 		return state == "dropped" or (state == "placed" and isMine)
+	elseif role == "steal" then
+		return state == "placed"
+			and ownerId ~= nil
+			and not isMine
+			and not carrying
+			and model:GetAttribute("Occupied") ~= true
 	elseif role == "hide" then
 		return state == "placed"
 			and ownerId ~= nil

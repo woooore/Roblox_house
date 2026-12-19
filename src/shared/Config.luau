@@ -34,6 +34,11 @@ Config.BUMP_IMMUNITY = 3 -- 물건을 든 직후 이 시간 동안은 부딪혀�
 Config.REPICKUP_COOLDOWN = 2 -- 떨어뜨린 사람은 이 시간 동안 못 주움 (부딪힌 사람에게 기회)
 Config.DROPPED_DESPAWN = 300 -- 길바닥에 떨어진 가구는 5분 뒤 사라짐
 
+-- 가구 훔치기
+Config.STEAL_HOLD_BASE = 0.6 -- 훔치기 키를 꾹 눌러야 하는 기본 시간 (초)
+Config.STEAL_HOLD_PER_WEIGHT = 0.15 -- 무게 1당 추가 시간 → 황금 동상(18)은 3.3초
+Config.STEAL_XP_PER_WEIGHT = 10 -- 훔친 가구를 내 집에 놓으면 무게 × 10 XP (최소 10)
+
 -- 저장
 Config.DATASTORE_NAME = "PlayerData_v1"
 Config.AUTOSAVE_INTERVAL = 120 -- 초
@@ -46,6 +51,14 @@ end
 function Config.speedFactor(weight: number, strength: number): number
 	local factor = 1 - math.max(0, weight - strength) * Config.WEIGHT_SLOWDOWN
 	return math.clamp(factor, Config.MIN_SPEED_FACTOR, 1)
+end
+
+function Config.stealHoldDuration(weight: number): number
+	return Config.STEAL_HOLD_BASE + weight * Config.STEAL_HOLD_PER_WEIGHT
+end
+
+function Config.stealXp(weight: number): number
+	return math.max(10, weight * Config.STEAL_XP_PER_WEIGHT)
 end
 
 -- 레벨 n → n+1 에 필요한 경험치: 100, 240, 580, 1380, ...

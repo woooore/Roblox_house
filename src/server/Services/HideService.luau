@@ -8,7 +8,7 @@
 	- F키(모바일은 버튼)로 나오기 → 가구 앞으로 나옴
 	- 집주인이 자기 가구를 F키로 "조사"하면 → 숨어있던 도둑이 튀어나옴 (집주인 반대쪽으로)
 	  → 이제 몸으로 닿아야 잡힘 (IntrusionService)
-	- 집주인이 숨은 가구를 들려고 해도 똑같이 들킴
+	- 집주인이 숨은 가구를 들려고 해도 똑같이 들킴 (다른 도둑은 숨은 사람이 있는 가구를 못 훔침)
 	- 가구가 사라지면(집주인 퇴장 등) 자동으로 나옴
 ]]
 
@@ -280,7 +280,11 @@ function HideService.init(notifyFn: (player: Player, message: string, kind: stri
 			return false -- 숨어있는 동안은 아무것도 못 듦
 		end
 		if occupants[item.uid] then
-			reveal(item, player)
+			if item.plot and item.plot.owner == player then
+				reveal(item, player) -- 집주인이면 숨은 도둑 발견
+			else
+				notify(player, "누가 안에 숨어 있어서 못 훔쳐요", "fail")
+			end
 			return false
 		end
 		return true

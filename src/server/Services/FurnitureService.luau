@@ -10,7 +10,13 @@
 	- "가구는 놓인 집터의 주인 것" — 남의 집에 내려놓으면 그 사람 것이 됨
 	- 들고 있는 사람에게 다른 사람(빈손)이 부딪히면 그 자리에 떨어뜨림
 	- 들고 있다가 죽거나 게임을 나가면 그 자리에 떨어뜨림
-	- 남의 집 가구 들기(훔치기)는 M4에서 열 예정 → 지금은 자기 집 가구만 옮길 수 있음
+
+	훔치기:
+	- 남의 집에 놓인 가구는 E키를 꾹(무게가 무거울수록 오래) 눌러 훔칠 수 있음
+	- 훔치는 순간 원래 주인의 저장 목록에서 빠지고, 주인에게 경보 알림
+	- 훔친 가구(도난품)는 빨간 테두리로 표시됨
+	- 내 집에 내려놓으면 훔치기 성공 → 내 것 + 경험치
+	- 원래 주인 집에 떨어지면(잡히거나 부딪혀서) 주인이 되찾음
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -35,6 +41,8 @@ export type Item = {
 	carrier: Player?,
 	droppedAt: number,
 	droppedBy: Player?,
+	stolenFromUserId: number?, -- 도난품이면 원래 주인
+	stolenFromName: string?,
 	connections: { RBXScriptConnection },
 }
 
@@ -84,6 +92,9 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?)
 	end
 	player:SetAttribute("CarryingItem", if def then def.name else nil)
 	player:SetAttribute("CarrySpeed", if def then math.floor(factor * 100 + 0.5) else nil)
+	if not def then
+		player:SetAttribute("CarryingStolen", nil)
+	end
 end
 
 local function disconnectAll(item: Item)
@@ -155,6 +166,32 @@ local function placeOnGround(item: Item, worldCf: CFrame, droppedBy: Player?)
 	item.model:SetAttribute("State", "dropped")
 	item.model:SetAttribute("PlotIndex", nil)
 	item.model:SetAttribute("OwnerUserId", nil)
+end
+
+-- 도난품 표시 (빨간 테두리)
+local function setStolen(item: Item, victim: Player?)
+	local existing = item.model:FindFirstChild("StolenMark")
+	if victim then
+		item.stolenFromUserId = victim.UserId
+		item.stolenFromName = victim.DisplayName
+		item.model:SetAttribute("StolenFrom", victim.UserId)
+		if not existing then
+			local highlight = Instance.new("Highlight")
+			highlight.Name = "StolenMark"
+			highlight.FillColor = Color3.fromRGB(255, 40, 40)
+			highlight.FillTransparency = 0.7
+			highlight.OutlineColor = Color3.fromRGB(255, 60, 60)
+			highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+			highlight.Parent = item.model
+		end
+	else
+		item.stolenFromUserId = nil
+		item.stolenFromName = nil
+		item.model:SetAttribute("StolenFrom", nil)
+		if existing then
+			existing:Destroy()
+		end
+	end
 end
 
 local function destroyItem(item: Item)
@@ -262,13 +299,35 @@ function FurnitureService.dropCarried(player: Player): Item?
 		local limit = Config.PLOT_SIZE / 2 - footprint - 0.5
 		local x = math.clamp(localPos.X, -limit, limit)
 		local z = math.clamp(localPos.Z, -limit, limit)
+		local owner = plot.owner :: Player
+		local stolenFromId = item.stolenFromUserId
+		local stolenFromName = item.stolenFromName or "누군가"
+		setStolen(item, nil) -- 집터에 놓이면 더 이상 도난품 아님
 		placeInPlot(item, plot, localPlotCFrame(def, x, z, yaw))
 
-		if player.Parent then
-			if plot.owner == player then
+		if stolenFromId and owner.UserId == stolenFromId then
+			-- 원래 주인 집으로 돌아옴
+			notify(owner, string.format("%s을(를) 되찾았어요! 🎉", def.name), "success")
+			if player ~= owner and player.Parent then
+				notify(player, string.format("%s님 집에 %s을(를) 떨어뜨렸어요...", owner.DisplayName, def.name), "fail")
+			end
+		elseif stolenFromId and owner == player then
+			-- 훔치기 성공!
+			local xp = Config.stealXp(def.weight)
+			local levels = DataService.addXp(player, xp)
+			notify(player, string.format("훔치기 성공! %s님의 %s은(는) 이제 내 것 (+%d XP)", stolenFromName, def.name, xp), "success")
+			if levels > 0 then
+				notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+			end
+			local victim = Players:GetPlayerByUserId(stolenFromId)
+			if victim then
+				notify(victim, string.format("😭 %s님이 당신의 %s을(를) 훔쳐갔어요...", player.DisplayName, def.name), "fail")
+			end
+		elseif player.Parent then
+			if owner == player then
 				notify(player, def.name .. "을(를) 집에 놓았어요", "success")
 			else
-				notify(player, string.format("%s님의 집에 놓았어요 (이제 %s님 것!)", (plot.owner :: Player).DisplayName, (plot.owner :: Player).DisplayName), "info")
+				notify(player, string.format("%s님의 집에 놓았어요 (이제 %s님 것!)", owner.DisplayName, owner.DisplayName), "info")
 			end
 		end
 	else
@@ -290,11 +349,14 @@ local function onPickupRequest(player: Player, item: Item)
 		notify(player, "이미 다른 물건을 들고 있어요", "fail")
 		return
 	end
+	local victim: Player? = nil
 	if item.state == "placed" then
 		local plot = item.plot
-		if not plot or plot.owner ~= player then
-			notify(player, "남의 집 가구는 아직 못 훔쳐요! (다음 업데이트)", "info")
+		if not plot or not plot.owner then
 			return
+		end
+		if plot.owner ~= player then
+			victim = plot.owner -- 남의 집 가구 → 훔치기
 		end
 	elseif item.state == "dropped" then
 		if item.droppedBy == player and os.clock() < item.droppedAt + Config.REPICKUP_COOLDOWN then
@@ -307,7 +369,19 @@ local function onPickupRequest(player: Player, item: Item)
 			return
 		end
 	end
-	startCarry(player, item)
+	if not startCarry(player, item) then
+		return
+	end
+
+	local isStolenGoods = victim ~= nil or (item.stolenFromUserId ~= nil and item.stolenFromUserId ~= player.UserId)
+	player:SetAttribute("CarryingStolen", isStolenGoods)
+	if victim then
+		setStolen(item, victim)
+		notify(player, string.format("🚨 %s님의 %s을(를) 훔쳤어요! 내 집까지 들고 가서 G키!", victim.DisplayName, item.def.name), "success")
+		notify(victim, string.format("🚨 %s님이 당신의 %s을(를) 훔쳐가고 있어요! 잡으세요!", player.DisplayName, item.def.name), "fail")
+	elseif item.stolenFromUserId == player.UserId then
+		notify(player, string.format("내 %s을(를) 찾았어요! 집에 갖다 놓으세요", item.def.name), "success")
+	end
 end
 
 local function createItem(def: FurnitureCatalog.ItemDef): Item
@@ -324,6 +398,18 @@ local function createItem(def: FurnitureCatalog.ItemDef): Item
 	prompt:SetAttribute("Role", "pickup")
 	prompt.Parent = model.PrimaryPart
 
+	-- 남의 집 가구용 "훔치기" (무거울수록 오래 눌러야 함)
+	local stealPrompt = Instance.new("ProximityPrompt")
+	stealPrompt.Name = "StealPrompt"
+	stealPrompt.ObjectText = prompt.ObjectText
+	stealPrompt.ActionText = "훔치기"
+	stealPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	stealPrompt.HoldDuration = Config.stealHoldDuration(def.weight)
+	stealPrompt.MaxActivationDistance = 8
+	stealPrompt.RequiresLineOfSight = false
+	stealPrompt:SetAttribute("Role", "steal")
+	stealPrompt.Parent = model.PrimaryPart
+
 	local item: Item = {
 		uid = uid,
 		def = def,
@@ -339,6 +425,9 @@ local function createItem(def: FurnitureCatalog.ItemDef): Item
 	items[uid] = item
 
 	prompt.Triggered:Connect(function(player)
+		onPickupRequest(player, item)
+	end)
+	stealPrompt.Triggered:Connect(function(player)
 		onPickupRequest(player, item)
 	end)
 

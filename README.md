@@ -12,6 +12,7 @@ src/
 ├─ shared/                 → ReplicatedStorage.Shared (서버·클라 공용)
 │  ├─ Config.luau          밸런스 수치 (돈, 레벨, 거리, 무게 등)
 │  ├─ FurnitureCatalog     가구 목록 (이름, 가격, 무게, 모양)
+│  ├─ HouseStages          집 확장 단계 (가격, 크기, 경비)
 │  └─ Util.luau            숫자 포맷 등
 ├─ server/                 → ServerScriptService.Server
 │  ├─ init.server.luau     서버 시작점
@@ -20,6 +21,8 @@ src/
 │  └─ Services/
 │     ├─ DataService       돈/레벨/가구 배치 저장 (DataStore)
 │     ├─ PlotService       집터 12개 생성, 배정/해제
+│     ├─ HouseService      집 단계별 건물 짓기, 표지판에서 확장 판매
+│     ├─ SecurityService   알림벨 / CCTV / 경비견
 │     ├─ FurnitureService  가구 들기/내려놓기/부딪히면 떨어뜨리기
 │     ├─ MarketService     중앙 마트 건물, 진열대, 구매
 │     ├─ HideService       가구에 숨기/나오기, 집주인 조사로 들키기
@@ -28,6 +31,7 @@ src/
    ├─ init.client.luau     클라이언트 시작점
    ├─ CarryController      G키로 내려놓기
    ├─ HideController       F키로 숨은 곳에서 나오기
+   ├─ SecurityController   CCTV에 찍힌 도둑 내 화면에 표시
    ├─ PromptFilter         가구 프롬프트를 나에게 해당되는 것만 보이게
    └─ UI/Hud.luau          돈/레벨/침입 배너/알림 UI
 ```
@@ -41,7 +45,9 @@ src/
 6. 들고 가는 사람에게 다른 플레이어가 부딪히면 떨어뜨리는지, 떨어진 걸 **E키** 로 주울 수 있는지 확인
 7. A가 B 집의 침대/옷장/식탁/소파에 **F키**로 숨기 → B가 그 가구를 **F키**로 조사 → A가 튀어나오면 몸으로 닿아서 잡기
 8. A가 B 집 가구를 **E키 꾹**으로 훔쳐서 A 집에 G키로 놓기 → 성공 알림/경험치, B 쪽에서 사라졌는지 확인. 들고 가다 B에게 닿으면 B 집에 떨어지는지도 확인
-9. 나갔다 다시 들어와서 가구 배치가 그대로인지 확인 (저장 켜져 있을 때)
+9. 집 앞 표지판에서 **E키 1초 꾹** → 집 확장. 원룸(알림벨), 2층(CCTV), 저택(경비견)에서 B 집에 A가 들어가면 각각 동작하는지 확인
+   - 💡 테스트용으로 돈이 부족하면 `src/shared/Config.luau`의 `STARTING_MONEY`를 잠깐 `2000000`으로 올리기 (저장 꺼진 Studio에선 매번 시작 금액으로 시작함). 테스트 후 꼭 되돌리기!
+10. 나갔다 다시 들어와서 가구 배치가 그대로인지 확인 (저장 켜져 있을 때)
 
 ## 조작
 | 키 | 동작 |
@@ -50,6 +56,7 @@ src/
 | G | 들고 있는 가구 내려놓기 (모바일은 화면 버튼) |
 | F (꾹) | 남의 집 가구에 숨기 / 내 집 가구 조사하기 |
 | F | 숨은 곳에서 나오기 (모바일은 화면 버튼) |
+| E (1초 꾹) | 집 앞 표지판에서 집 확장 |
 
 > 돈/레벨을 저장까지 테스트하려면 게임을 한 번 Publish 하고 Game Settings → Security → "Enable Studio Access to API Services" 켜기. 안 켜도 저장만 안 될 뿐 플레이는 됨.
 
@@ -62,5 +69,5 @@ src/
 - [x] M4 일부: 무게에 따른 이동속도, 들고 가다 부딪히면 떨어뜨리기, 떨어진 가구 줍기
 - [x] M3: 가구에 숨기 / 나오기 / 집주인이 조사해서 찾기
 - [x] M4: 남의 집 가구 훔치기 (경보 알림, 도난품 빨간 테두리, 내 집에 놓으면 성공 + 경험치, 잡히면 되찾음)
-- [ ] M5: 레벨/집 확장/경비 시스템
+- [x] M5: 집 확장 4단계 (오두막~저택) + 경비 시스템 (알림벨, CCTV, 경비견)
 - [ ] M6: 게임패스·개발자 상품, 레벨별 서버 매칭

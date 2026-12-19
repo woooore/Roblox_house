@@ -261,6 +261,12 @@ function HideService.isHiding(player: Player): boolean
 	return hiding[player] ~= nil
 end
 
+-- 숨어 있는 가구 Model (안 숨어 있으면 nil)
+function HideService.getHidingModel(player: Player): Model?
+	local state = hiding[player]
+	return state and state.item.model
+end
+
 function HideService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), exitRemote: RemoteEvent)
 	notify = notifyFn
 

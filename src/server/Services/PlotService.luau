@@ -3,7 +3,7 @@
 
 	- 접속하면 빈 플롯 하나 배정, 나가면 플롯 비움(집이 사라짐).
 	- 플롯의 앞쪽(-Z 방향)은 맵 중앙(마트 자리)을 바라봄.
-	- 지금은 "공터 + 개집" 상태만 있음. 집 확장(HouseStage)은 M5에서.
+	- 집 건물/개집/경비견은 HouseService가 집 단계에 맞춰 지음.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,37 +35,6 @@ local function makePart(props: { [string]: any }): Part
 		(part :: any)[key] = value
 	end
 	return part
-end
-
-local function buildDogHouse(parent: Instance, base: CFrame)
-	local model = Instance.new("Model")
-	model.Name = "DogHouse"
-
-	makePart({
-		Name = "Body",
-		Size = Vector3.new(6, 5, 6),
-		CFrame = base * CFrame.new(0, 2.5, 0),
-		Color = Color3.fromRGB(150, 100, 60),
-		Material = Enum.Material.WoodPlanks,
-		Parent = model,
-	})
-	makePart({
-		Name = "Roof",
-		Size = Vector3.new(7.5, 1, 7.5),
-		CFrame = base * CFrame.new(0, 5.5, 0),
-		Color = Color3.fromRGB(170, 50, 50),
-		Parent = model,
-	})
-	makePart({
-		Name = "Door",
-		Size = Vector3.new(2.5, 3, 0.2),
-		CFrame = base * CFrame.new(0, 1.5, -3),
-		Color = Color3.fromRGB(20, 20, 20),
-		CanCollide = false,
-		Parent = model,
-	})
-
-	model.Parent = parent
 end
 
 local function buildSign(parent: Instance, base: CFrame)
@@ -136,7 +105,6 @@ local function buildPlot(index: number): Plot
 	end
 
 	buildSign(model, cframe * CFrame.new(0, 4, -half - 2))
-	buildDogHouse(model, cframe * CFrame.new(half - 10, 0, half - 10))
 
 	local plotsFolder = Workspace:FindFirstChild("Plots")
 	if not plotsFolder then
@@ -195,6 +163,10 @@ function PlotService.release(player: Player)
 			-- TODO(M2): 이 플롯에 놓인 가구 치우기
 		end
 	end
+end
+
+function PlotService.getAll(): { Plot }
+	return plots
 end
 
 function PlotService.getPlotOf(player: Player): Plot?

@@ -39,6 +39,12 @@ Config.STEAL_HOLD_BASE = 0.6 -- 훔치기 키를 꾹 눌러야 하는 기본 시
 Config.STEAL_HOLD_PER_WEIGHT = 0.15 -- 무게 1당 추가 시간 → 황금 동상(18)은 3.3초
 Config.STEAL_XP_PER_WEIGHT = 10 -- 훔친 가구를 내 집에 놓으면 무게 × 10 XP (최소 10)
 
+-- 경비 시스템
+Config.CCTV_INTERVAL = 15 -- CCTV가 도둑 위치를 집주인에게 보여주는 주기 (초)
+Config.CCTV_SHOW_TIME = 3 -- 한 번 보여줄 때 표시 시간 (초)
+Config.DOG_SPEED = 13 -- 경비견 속도 (플레이어 기본 16보다 느림, 무거운 걸 들면 잡힘)
+Config.DOG_CATCH_DISTANCE = 3.5
+
 -- 저장
 Config.DATASTORE_NAME = "PlayerData_v1"
 Config.AUTOSAVE_INTERVAL = 120 -- 초

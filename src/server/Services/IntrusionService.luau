@@ -34,6 +34,7 @@ local IntrusionService = {}
 
 local TICK = 0.1
 local states: { [Player]: State } = {}
+local enterHandlers: { (thief: Player, plot: PlotService.Plot) -> () } = {}
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
 
 local function getState(player: Player): State
@@ -88,8 +89,8 @@ local function forfeit(player: Player, state: State)
 	setIntruding(player, state, nil)
 end
 
--- 집주인에게 잡힘
-local function caught(thief: Player, state: State, owner: Player)
+-- 집주인(또는 경비견)에게 잡힘. catcherName이 있으면 "경비견" 같은 이름으로 안내
+local function caught(thief: Player, state: State, owner: Player, catcherName: string?)
 	local plot = state.plot :: PlotService.Plot
 	local amount = math.floor(state.pending)
 
@@ -98,8 +99,9 @@ local function caught(thief: Player, state: State, owner: Player)
 	end
 	local levels = DataService.addXp(owner, Config.CATCH_XP)
 
-	notify(thief, string.format("%s님에게 잡혔어요! -%s %s", owner.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME), "fail")
-	notify(owner, string.format("도둑 %s 검거! +%s %s", thief.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME), "success")
+	local byWhom = catcherName or (owner.DisplayName .. "님")
+	notify(thief, string.format("%s에게 잡혔어요! -%s %s", byWhom, Util.formatNumber(amount), Config.CURRENCY_NAME), "fail")
+	notify(owner, string.format("%s도둑 %s 검거! +%s %s", if catcherName then catcherName .. " 활약! " else "", thief.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME), "success")
 	if levels > 0 then
 		notify(owner, "레벨 업! Lv." .. tostring(owner:GetAttribute("Level")), "level")
 	end
@@ -148,6 +150,9 @@ local function tickPlayer(player: Player, dt: number)
 		if intrudingPlot then
 			setIntruding(player, state, intrudingPlot)
 			notify(player, string.format("%s님의 집에 침입! 들키지 마세요 🤫", (owner :: Player).DisplayName), "info")
+			for _, handler in ipairs(enterHandlers) do
+				task.spawn(handler, player, intrudingPlot)
+			end
 		end
 	end
 
@@ -170,6 +175,31 @@ local function tickPlayer(player: Player, dt: number)
 	if ownerRoot and (ownerRoot.Position - root.Position).Magnitude <= Config.CATCH_DISTANCE then
 		caught(player, state, ownerPlayer)
 	end
+end
+
+-- 누가 남의 집에 들어갔을 때 호출됨 (경비 시스템용)
+function IntrusionService.onEnter(handler: (thief: Player, plot: PlotService.Plot) -> ())
+	table.insert(enterHandlers, handler)
+end
+
+-- 이 집에 지금 침입해 있는 사람들
+function IntrusionService.getIntruders(plot: PlotService.Plot): { Player }
+	local result = {}
+	for player, state in pairs(states) do
+		if state.plot == plot and player.Parent then
+			table.insert(result, player)
+		end
+	end
+	return result
+end
+
+-- 집주인 대신 다른 것(경비견 등)이 도둑을 잡음
+function IntrusionService.catchBy(thief: Player, catcherName: string)
+	local state = states[thief]
+	if not state or not state.plot or not state.plot.owner then
+		return
+	end
+	caught(thief, state, state.plot.owner, catcherName)
 end
 
 function IntrusionService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())

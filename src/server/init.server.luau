@@ -12,6 +12,8 @@ local FurnitureService = require(Services.FurnitureService)
 local MarketService = require(Services.MarketService)
 local IntrusionService = require(Services.IntrusionService)
 local HideService = require(Services.HideService)
+local HouseService = require(Services.HouseService)
+local SecurityService = require(Services.SecurityService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -27,6 +29,7 @@ end
 local notifyRemote = makeRemote("Notify") -- 서버 → 클라: 알림 띄우기
 local dropRemote = makeRemote("DropItem") -- 클라 → 서버: 들고 있는 가구 내려놓기
 local exitHideRemote = makeRemote("ExitHide") -- 클라 → 서버: 숨은 곳에서 나오기
+local cctvRemote = makeRemote("CctvPing") -- 서버 → 집주인: CCTV에 찍힌 도둑 표시
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -40,6 +43,8 @@ FurnitureService.init(notify, dropRemote)
 HideService.init(notify, exitHideRemote) -- loadPlot 전에 초기화해야 가구에 숨기 프롬프트가 붙음
 MarketService.init(notify)
 IntrusionService.init(notify)
+HouseService.init(notify)
+SecurityService.init(notify, cctvRemote)
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)
@@ -66,6 +71,8 @@ local function onPlayerAdded(player: Player)
 	local plot = PlotService.assign(player)
 	if plot then
 		FurnitureService.loadPlot(player, plot)
+		HouseService.build(plot)
+		player:SetAttribute("HouseStage", HouseService.getStage(plot))
 	end
 	sendHome(player)
 	notify(player, "환영해요! 여기가 당신의 집터예요 🐶 가운데 마트에서 가구를 사보세요", "info")
@@ -81,6 +88,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local plot = PlotService.getPlotOf(player)
 	if plot then
 		FurnitureService.clearPlot(plot)
+		HouseService.clear(plot)
 	end
 	PlotService.release(player)
 	-- 가구 정리가 끝난 뒤 저장 (순서 중요)

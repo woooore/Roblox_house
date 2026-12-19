@@ -6,6 +6,7 @@
 	- steal  : 남의 집에 놓인 가구, 아무도 안 숨어 있을 때, 내가 빈손일 때 (꾹 누르는 시간 = 무게)
 	- hide   : 남의 집에 놓인 숨을 수 있는 가구, 비어 있을 때, 내가 빈손이고 안 숨어 있을 때
 	- search : 내 집에 놓인 숨을 수 있는 가구 → 집주인만
+	- upgrade: 집 앞 표지판의 집 확장 → 집주인만, 최대 단계가 아닐 때
 
 	보이기만 정하는 것이고, 실제로 되는지는 서버가 다시 검사함.
 ]]
@@ -55,6 +56,8 @@ local function shouldShow(prompt: ProximityPrompt): boolean
 			and model:GetAttribute("Occupied") ~= true
 	elseif role == "search" then
 		return state == "placed" and isMine
+	elseif role == "upgrade" then
+		return isMine and model:GetAttribute("MaxStage") ~= true
 	end
 	return true
 end
@@ -96,9 +99,7 @@ local function track(prompt: ProximityPrompt)
 	refresh(prompt)
 end
 
-function PromptFilter.start()
-	local folder = Workspace:WaitForChild("Furniture")
-
+local function watchFolder(folder: Instance)
 	folder.DescendantAdded:Connect(function(descendant)
 		if descendant:IsA("ProximityPrompt") then
 			-- Attribute가 같이 복제될 시간을 잠깐 줌
@@ -110,6 +111,11 @@ function PromptFilter.start()
 			track(descendant)
 		end
 	end
+end
+
+function PromptFilter.start()
+	watchFolder(Workspace:WaitForChild("Plots")) -- 집 확장 표지판
+	watchFolder(Workspace:WaitForChild("Furniture"))
 
 	for _, name in ipairs({ "Hidden", "CarryingItem" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshAll)

@@ -16,13 +16,15 @@ Config.PLOT_ZONE_HEIGHT = 60 -- 이 높이 안에 있어야 "집 안"으로 판�
 
 -- 침입
 Config.INCOME_PER_LEVEL = 100 -- 침입 중 초당 수익 = 레벨 × 이 값
-Config.XP_PER_SECOND = 1 -- 침입 중 1초당 쌓이는 경험치 (나가면 확정, 잡히면 집주인에게)
+Config.XP_PER_SECOND = 2 -- 침입 중 1초당 쌓이는 경험치 (나가면 확정, 잡히면 집주인에게)
 Config.CATCH_DISTANCE = 5 -- 집주인과 도둑이 이 거리 안이면 "닿음"
-Config.CATCH_XP = 20 -- 도둑을 잡은 집주인이 받는 경험치
+Config.CATCH_XP = 40 -- 도둑을 잡은 집주인이 받는 경험치 (+ 도둑이 쌓던 경험치)
 Config.KICK_COOLDOWN = 10 -- 쫓겨난 뒤 같은 집에 다시 못 들어가는 시간 (초)
 
 -- 가구 들기
-Config.BASE_WALKSPEED = 16
+Config.BASE_WALKSPEED = 16 -- 1레벨 이동속도
+Config.LEVEL_SPEED_BONUS_MAX = 8 -- 레벨이 오를수록 최대 +8까지 점점 빨라짐 (무한히 가까워지기만 함)
+Config.LEVEL_SPEED_GROWTH = 0.97 -- 작을수록 빨리 빨라짐. 10레벨 약 17.9, 30레벨 약 20.7, 100레벨 약 23.6
 Config.BASE_JUMP_POWER = 50
 Config.BASE_JUMP_HEIGHT = 7.2
 Config.BASE_STRENGTH = 0 -- 힘. 나중에 레벨/게임패스로 올릴 수 있게
@@ -36,11 +38,11 @@ Config.DROPPED_DESPAWN = 300 -- 길바닥에 떨어진 가구는 5분 뒤 사라
 -- 가구 훔치기
 Config.STEAL_HOLD_BASE = 0.6 -- 훔치기 키를 꾹 눌러야 하는 기본 시간 (초)
 Config.STEAL_HOLD_PER_WEIGHT = 0.15 -- 무게 1당 추가 시간 → 황금 동상(18)은 3.3초
-Config.STEAL_XP_PER_WEIGHT = 10 -- 훔친 가구를 내 집에 놓으면 무게 × 10 XP (최소 10)
+Config.STEAL_XP_PER_WEIGHT = 20 -- 훔친 가구를 내 집에 놓으면 무게 × 20 XP (최소 20)
 
 -- 집 꾸미기 경험치 (집이 커지고 가구가 많아질수록 레벨업)
-Config.PURCHASE_XP_RATE = 0.01 -- 가구 구매: 가격의 1% (최소 5) → 침대 80, 황금 동상 2000
-Config.UPGRADE_XP_RATE = 0.02 -- 집 확장: 가격의 2% → 오두막 100, 원룸 600, 2층 3000, 저택 16000
+Config.PURCHASE_XP_RATE = 0.02 -- 가구 구매: 가격의 2% (최소 10) → 침대 160, 황금 동상 4000
+Config.UPGRADE_XP_RATE = 0.04 -- 집 확장: 가격의 4% → 오두막 200, 원룸 1200, 2층 6000, 저택 32000
 
 -- 경비 시스템
 Config.CCTV_INTERVAL = 15 -- CCTV가 도둑 위치를 집주인에게 보여주는 주기 (초)
@@ -71,11 +73,39 @@ function Config.stealHoldDuration(weight: number): number
 end
 
 function Config.stealXp(weight: number): number
-	return math.max(10, weight * Config.STEAL_XP_PER_WEIGHT)
+	return math.max(20, weight * Config.STEAL_XP_PER_WEIGHT)
 end
 
 function Config.purchaseXp(price: number): number
-	return math.max(5, math.floor(price * Config.PURCHASE_XP_RATE))
+	return math.max(10, math.floor(price * Config.PURCHASE_XP_RATE))
+end
+
+function Config.upgradeXp(price: number): number
+	return math.floor(price * Config.UPGRADE_XP_RATE)
+end
+
+-- 레벨 n → n+1 에 필요한 경험치 (레벨 제한 없음)
+-- 30, 50, 90, 130, 190, 260, 330, 420, 510, 570(10레벨) ... 1680(20레벨) ... 6890(50레벨)
+function Config.xpToNext(level: number): number
+	local raw = 30 + 20 * (level - 1) ^ 1.5
+	return math.floor(raw / 10 + 0.5) * 10
+end
+
+-- 레벨별 기본 이동속도 (가구를 들면 여기에 무게 배율이 곱해짐)
+function Config.levelWalkSpeed(level: number): number
+	local bonus = Config.LEVEL_SPEED_BONUS_MAX * (1 - Config.LEVEL_SPEED_GROWTH ^ (level - 1))
+	return Config.BASE_WALKSPEED + bonus
+end
+
+return Config.STEAL_HOLD_BASE + weight * Config.STEAL_HOLD_PER_WEIGHT
+end
+
+function Config.stealXp(weight: number): number
+	return math.max(20, weight * Config.STEAL_XP_PER_WEIGHT)
+end
+
+function Config.purchaseXp(price: number): number
+	return math.max(10, math.floor(price * Config.PURCHASE_XP_RATE))
 end
 
 function Config.upgradeXp(price: number): number

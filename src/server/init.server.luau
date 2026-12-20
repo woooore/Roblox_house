@@ -32,6 +32,8 @@ local notifyRemote = makeRemote("Notify") -- 서버 → 클라: 알림 띄우기
 local dropRemote = makeRemote("DropItem") -- 클라 → 서버: 들고 있는 가구 내려놓기
 local exitHideRemote = makeRemote("ExitHide") -- 클라 → 서버: 숨은 곳에서 나오기
 local cctvRemote = makeRemote("CctvPing") -- 서버 → 집주인: CCTV에 찍힌 도둑 표시
+local buyRemote = makeRemote("BuyConveyor") -- 클라 → 서버: 회전 마트 벨트 위 가구 구매
+local decorateRemote = makeRemote("Decorate") -- 클라 → 서버: 집 꾸미기 (색 바꾸기, 스티커)
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -44,9 +46,9 @@ TownService.init()
 PlotService.init()
 FurnitureService.init(notify, dropRemote)
 HideService.init(notify, exitHideRemote) -- loadPlot 전에 초기화해야 가구에 숨기 프롬프트가 붙음
-MarketService.init(notify)
+MarketService.init(notify, buyRemote)
 IntrusionService.init(notify)
-HouseService.init(notify)
+HouseService.init(notify, decorateRemote)
 SecurityService.init(notify, cctvRemote)
 MonetizationService.init(notify)
 
@@ -80,7 +82,7 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("HouseStage", HouseService.getStage(plot))
 	end
 	sendHome(player)
-	notify(player, "환영해요! 여기가 당신의 집터예요 🐶 오른쪽 위 지도에서 마트(🛒)를 찾아 가구를 사보세요", "info")
+	notify(player, "환영해요! 여기가 당신의 집터예요 🐶 마을 가운데 🍣 회전 가구 마트에서 가구를 사보세요", "info")
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

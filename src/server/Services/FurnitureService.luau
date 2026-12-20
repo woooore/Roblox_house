@@ -29,7 +29,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
-local FurnitureBuilder = require(script.Parent.Parent.Modules.FurnitureBuilder)
+local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 
@@ -89,7 +89,8 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?)
 		factor = Config.speedFactor(def.weight, strength)
 	end
 	if humanoid then
-		humanoid.WalkSpeed = Config.BASE_WALKSPEED * factor
+		local level = player:GetAttribute("Level") or 1
+		humanoid.WalkSpeed = Config.levelWalkSpeed(level) * factor -- 레벨이 높을수록 빠름
 		humanoid.JumpPower = Config.BASE_JUMP_POWER * factor
 		humanoid.JumpHeight = Config.BASE_JUMP_HEIGHT * factor
 	end
@@ -474,12 +475,10 @@ function FurnitureService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
 
--- 힘이 바뀌었을 때 들고 있는 가구 기준으로 속도 다시 계산
+-- 레벨/힘이 바뀌었을 때 이동속도 다시 계산 (들고 있는 가구 무게 포함)
 function FurnitureService.refreshSpeed(player: Player)
 	local item = carrying[player]
-	if item then
-		applySpeed(player, item.def)
-	end
+	applySpeed(player, if item then item.def else nil)
 end
 
 -- 가구가 새로 만들어질 때마다 호출됨
@@ -589,6 +588,24 @@ function FurnitureService.init(notifyFn: (player: Player, message: string, kind:
 	folder = Instance.new("Folder")
 	folder.Name = "Furniture"
 	folder.Parent = Workspace
+
+	-- 레벨이 오르거나 다시 태어나면 이동속도 갱신
+	local function watchPlayer(player: Player)
+		player:GetAttributeChangedSignal("Level"):Connect(function()
+			FurnitureService.refreshSpeed(player)
+		end)
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("Humanoid", 10)
+			FurnitureService.refreshSpeed(player)
+		end)
+		if player.Character then
+			FurnitureService.refreshSpeed(player)
+		end
+	end
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in ipairs(Players:GetPlayers()) do
+		watchPlayer(player)
+	end
 
 	dropRemote.OnServerEvent:Connect(function(player)
 		FurnitureService.dropCarried(player, true) -- G키: 내 집 안에서만 가능

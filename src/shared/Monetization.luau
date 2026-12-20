@@ -51,6 +51,27 @@ Monetization.PASSES = {
 		description = "힘 +5: 무거운 가구를 들어도 덜 느려져요",
 		robux = 99,
 	},
+	{
+		key = "PremiumSkins",
+		id = 0,
+		name = "✨ 프리미엄 인테리어",
+		description = "대리석·황금·네온·유리 벽, 무지개 지붕, 황금 바닥 스킨",
+		robux = 149,
+	},
+	{
+		key = "StickerCute",
+		id = 0,
+		name = "🎀 귀여운 스티커팩",
+		description = "❤️🌈🐱🐶🌸🧸 스티커를 집 벽에 붙일 수 있어요",
+		robux = 49,
+	},
+	{
+		key = "StickerGamer",
+		id = 0,
+		name = "🎮 게이머 스티커팩",
+		description = "🎮👾🏆🔥⚡💎 스티커를 집 벽에 붙일 수 있어요",
+		robux = 49,
+	},
 } :: { Pass }
 
 Monetization.PRODUCTS = {

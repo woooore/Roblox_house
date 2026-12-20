@@ -20,6 +20,7 @@ export type PlayerData = {
 	Furniture: { any },
 	XpBoostUntil: number, -- 경험치 부스트 끝나는 시각 (os.time)
 	ProcessedReceipts: { string }, -- 이미 지급한 결제 영수증 (중복 지급 방지)
+	HouseLook: { [string]: any }, -- 집 꾸미기: wall/roof/floor 스킨 id, stickers 목록
 }
 
 type Profile = {
@@ -41,6 +42,7 @@ local function defaultData(): PlayerData
 		Furniture = {},
 		XpBoostUntil = 0,
 		ProcessedReceipts = {},
+		HouseLook = { wall = "", roof = "", floor = "", stickers = {} },
 	}
 end
 

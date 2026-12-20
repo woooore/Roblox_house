@@ -1,31 +1,29 @@
 --[[
-	MarketService: 마을 양쪽 끝 마트 2곳 + 가구 진열대 + 구매 처리.
-	- 🛋 가구 마트(서쪽): 생활 가구 / 💎 가전·명품관(동쪽): 비싼 가전·명품
-	- 어느 마트에서 뭘 파는지는 FurnitureCatalog 의 shop 값
+	MarketService: 마을 한가운데 🍣 회전 가구 마트.
 
-	- 진열대 앞에서 E키 → 돈이 충분하면 차감하고 새 가구를 머리 위에 들게 됨
-	- 그대로 집까지 걸어가서 G키로 내려놓으면 내 가구
-	- 가는 도중 다른 사람과 부딪히면 떨어뜨림 (FurnitureService)
+	- 가구들이 회전초밥처럼 컨베이어 벨트 위를 계속 돌아감 (src/shared/Conveyor.luau)
+	- 움직이는 가구 모델은 각자 화면(ConveyorClient)에서 그림. 지나가는 가구에 E키 → 구매 요청
+	- 서버는 그 칸이 지금 정말 플레이어 근처에 있는지 시간으로 다시 계산해서 확인한 뒤 판매
+	- 산 가구는 머리 위에 들고 집까지 가서 G키 (FurnitureService)
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
 local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
-local FurnitureBuilder = require(script.Parent.Parent.Modules.FurnitureBuilder)
+local Conveyor = require(ReplicatedStorage.Shared.Conveyor)
 local DataService = require(script.Parent.DataService)
 local FurnitureService = require(script.Parent.FurnitureService)
 
 local MarketService = {}
 
-local MARKET_SIZE = 72
-local ROOF_HEIGHT = 14
-local SPACING_X = 15
-local SPACING_Z = 16
-local COLUMNS = 4
+local ROOF_HEIGHT = 18
+local BUY_COOLDOWN = 0.5
+local lastBuy: { [Player]: number } = {}
 
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
 
@@ -90,107 +88,135 @@ local function buy(player: Player, def: FurnitureCatalog.ItemDef)
 	end
 end
 
-local function buildStand(parent: Instance, def: FurnitureCatalog.ItemDef, position: Vector3)
-	local pedestal = makePart({
-		Name = "Stand_" .. def.id,
-		Size = Vector3.new(11, 0.6, 11),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.3, 0)),
-		Color = Color3.fromRGB(230, 230, 235),
-		Material = Enum.Material.SmoothPlastic,
-		Parent = parent,
-	})
-
-	local display = FurnitureBuilder.build(def)
-	display.Name = "Display_" .. def.id
-	display:PivotTo(CFrame.new(position + Vector3.new(0, 0.6 + def.size.Y / 2, 0)))
-	FurnitureBuilder.setPlaced(display)
-	display.Parent = parent
-
-	addBillboard(pedestal, def.size.Y + 3, {
-		def.name,
-		string.format("%s %s", Util.formatNumber(def.price), Config.CURRENCY_NAME),
-	}, 70, false)
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "구매"
-	prompt.ObjectText = string.format("%s · %s %s · 무게 %d", def.name, Util.formatNumber(def.price), Config.CURRENCY_NAME, def.weight)
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 9
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = pedestal
-	prompt.Triggered:Connect(function(player)
-		buy(player, def)
-	end)
-end
-
-local function buildMarket(mart: MapLayout.Mart)
-	local market = Instance.new("Model")
-	market.Name = "Market_" .. mart.id
-
-	local half = MARKET_SIZE / 2
+local function buildMart(mart: MapLayout.Mart)
+	local model = Instance.new("Model")
+	model.Name = "Market_" .. mart.id
 	local center = Vector3.new(mart.x, 0, mart.z)
+	local hx, hz = mart.sizeX / 2, mart.sizeZ / 2
 
 	makePart({
 		Name = "Floor",
-		Size = Vector3.new(MARKET_SIZE, 0.2, MARKET_SIZE),
+		Size = Vector3.new(mart.sizeX, 0.2, mart.sizeZ),
 		CFrame = CFrame.new(center + Vector3.new(0, 0.1, 0)),
-		Color = Color3.fromRGB(200, 195, 185),
+		Color = Color3.fromRGB(215, 210, 200),
 		Material = Enum.Material.Concrete,
-		Parent = market,
+		Parent = model,
 	})
 
-	for _, corner in ipairs({ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }) do
+	-- 기둥 (모서리 + 긴 변 가운데)
+	for _, offset in ipairs({
+		Vector3.new(hx - 1, 0, hz - 1),
+		Vector3.new(-hx + 1, 0, hz - 1),
+		Vector3.new(hx - 1, 0, -hz + 1),
+		Vector3.new(-hx + 1, 0, -hz + 1),
+		Vector3.new(0, 0, hz - 1),
+		Vector3.new(0, 0, -hz + 1),
+	}) do
 		makePart({
 			Name = "Pillar",
 			Size = Vector3.new(2, ROOF_HEIGHT, 2),
-			CFrame = CFrame.new(center + corner * (half - 1) + Vector3.new(0, ROOF_HEIGHT / 2, 0)),
+			CFrame = CFrame.new(center + offset + Vector3.new(0, ROOF_HEIGHT / 2, 0)),
 			Color = Color3.fromRGB(240, 240, 240),
-			Parent = market,
+			Parent = model,
 		})
 	end
 
-	local roofColor = if mart.shop == "luxury" then Color3.fromRGB(120, 70, 170) else Color3.fromRGB(220, 70, 60)
 	local roof = makePart({
 		Name = "Roof",
-		Size = Vector3.new(MARKET_SIZE + 2, 1, MARKET_SIZE + 2),
+		Size = Vector3.new(mart.sizeX + 4, 1, mart.sizeZ + 4),
 		CFrame = CFrame.new(center + Vector3.new(0, ROOF_HEIGHT + 0.5, 0)),
-		Color = roofColor,
-		Parent = market,
+		Color = Color3.fromRGB(230, 80, 70),
+		Parent = model,
 	})
-	addBillboard(roof, 6, { mart.name, "가구 팔아요" }, 800, true)
+	addBillboard(roof, 7, { mart.name, "지나가는 가구에 E키를 꾹!" }, 900, true)
 
-	local light = Instance.new("PointLight")
-	light.Range = 40
-	light.Brightness = 1.5
-	light.Parent = roof
-
-	-- 이 마트에서 파는 가구만
-	local stock = {}
-	for _, def in ipairs(FurnitureCatalog.list) do
-		if def.shop == mart.shop then
-			table.insert(stock, def)
-		end
+	for _, x in ipairs({ -hx / 2, hx / 2 }) do
+		local lightPart = makePart({
+			Name = "Light",
+			Size = Vector3.new(6, 0.4, 6),
+			CFrame = CFrame.new(center + Vector3.new(x, ROOF_HEIGHT - 0.2, 0)),
+			Color = Color3.fromRGB(255, 245, 220),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Parent = model,
+		})
+		local light = Instance.new("PointLight")
+		light.Range = 45
+		light.Brightness = 1.5
+		light.Parent = lightPart
 	end
 
-	local columns = math.min(COLUMNS, #stock)
-	local rows = math.ceil(#stock / math.max(columns, 1))
-	for i, def in ipairs(stock) do
-		local col = (i - 1) % columns
-		local row = math.floor((i - 1) / columns)
-		local x = (col - (columns - 1) / 2) * SPACING_X
-		local z = (row - (rows - 1) / 2) * SPACING_Z
-		buildStand(market, def, center + Vector3.new(x, 0.2, z))
+	-- 컨베이어 벨트 (검은 벨트 + 노란 테두리)
+	for _, segment in ipairs(Conveyor.beltSegments()) do
+		makePart({
+			Name = "Belt",
+			Size = segment.size,
+			CFrame = CFrame.new(segment.center),
+			Color = Color3.fromRGB(45, 45, 50),
+			Material = Enum.Material.DiamondPlate,
+			Parent = model,
+		})
+		makePart({
+			Name = "BeltTrim",
+			Size = segment.size + Vector3.new(0.6, -segment.size.Y + 0.2, 0.6),
+			CFrame = CFrame.new(segment.center - Vector3.new(0, segment.size.Y / 2 - 0.1, 0)),
+			Color = Color3.fromRGB(255, 200, 60),
+			CanCollide = false,
+			Parent = model,
+		})
 	end
 
-	market.Parent = Workspace
+	-- 벨트 안쪽 계산대
+	local counter = makePart({
+		Name = "Counter",
+		Size = Vector3.new(24, 3.5, 6),
+		CFrame = CFrame.new(center + Vector3.new(0, 1.75, 0)),
+		Color = Color3.fromRGB(180, 130, 90),
+		Material = Enum.Material.Wood,
+		Parent = model,
+	})
+	addBillboard(counter, 4, { "🍣 회전 가구", "가구가 계속 돌아가요" }, 80, false)
+
+	model.Parent = Workspace
 end
 
-function MarketService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
+local function onBuyRequest(player: Player, slotIndex: any)
+	if type(slotIndex) ~= "number" or slotIndex % 1 ~= 0 or slotIndex < 1 or slotIndex > #Conveyor.SLOTS then
+		return
+	end
+	local now = os.clock()
+	if now - (lastBuy[player] or 0) < BUY_COOLDOWN then
+		return
+	end
+	lastBuy[player] = now
+
+	local def = FurnitureCatalog.get(Conveyor.SLOTS[slotIndex])
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not def or not root then
+		return
+	end
+
+	-- 지금 그 칸이 플레이어 근처에 있는지 (서버 시간으로 다시 계산)
+	local slotPos = Conveyor.slotCFrame(slotIndex, Workspace:GetServerTimeNow()).Position
+	local flat = (slotPos - root.Position) * Vector3.new(1, 0, 1)
+	if flat.Magnitude > Conveyor.BUY_DISTANCE then
+		notify(player, "너무 멀어요! 가구가 지나갈 때 가까이서 사세요", "fail")
+		return
+	end
+
+	buy(player, def)
+end
+
+function MarketService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), buyRemote: RemoteEvent)
 	notify = notifyFn
 	for _, mart in ipairs(MapLayout.MARTS) do
-		buildMarket(mart)
+		buildMart(mart)
 	end
+	buyRemote.OnServerEvent:Connect(onBuyRequest)
+	Players.PlayerRemoving:Connect(function(player)
+		lastBuy[player] = nil
+	end)
 end
 
 return MarketService

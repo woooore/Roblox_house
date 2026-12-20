@@ -1,13 +1,13 @@
 --[[
 	마을 배치도. 서버(집터·도로·마트 생성)와 클라이언트(미니맵)가 같이 씀.
 
-	        북쪽 바깥 집 3채 (도로 쪽을 봄)
-	  ┌──────────── 북쪽 길 (z = -80) ────────────┐
-	  │     북쪽 안쪽 집 3채                       │
-	서쪽 [가구 마트]                    [가전·명품관] 동쪽
-	 길     남쪽 안쪽 집 3채                       길
-	  └──────────── 남쪽 길 (z = +80) ────────────┘
-	        남쪽 바깥 집 3채
+	              북쪽 집 4채 (도로 쪽을 봄)
+	        ┌────────── 북쪽 길 (z = -70) ──────────┐
+	서쪽    │                                        │    동쪽
+	집 2채  │      🍣 회전 가구 마트 (마을 한가운데)   │  집 2채
+	        │                                        │
+	        └────────── 남쪽 길 (z = +70) ──────────┘
+	              남쪽 집 4채
 
 	좌표는 (x, z). 북쪽 = -Z (미니맵 위쪽)
 ]]
@@ -15,7 +15,8 @@
 export type PlotSpot = {
 	x: number,
 	z: number,
-	facing: number, -- 집 앞(대문)이 바라보는 방향: 1 = +Z(남쪽), -1 = -Z(북쪽)
+	fx: number, -- 집 앞(대문)이 바라보는 방향 (도로 쪽)
+	fz: number,
 }
 
 export type Road = {
@@ -28,55 +29,59 @@ export type Road = {
 export type Mart = {
 	id: string,
 	name: string,
-	shop: string, -- FurnitureCatalog 의 shop 값과 맞춤
 	x: number,
 	z: number,
+	sizeX: number,
+	sizeZ: number,
 }
 
 local MapLayout = {}
 
 MapLayout.ROAD_WIDTH = 24
-local STREET_Z = 80
-local AVENUE_X = 260
+local STREET_Z = 70 -- 북쪽/남쪽 길 위치
+local AVENUE_X = 150 -- 서쪽/동쪽 길 위치
 local W = MapLayout.ROAD_WIDTH
 
 MapLayout.ROADS = {
 	{ x = 0, z = -STREET_Z, sizeX = AVENUE_X * 2 + W, sizeZ = W }, -- 북쪽 길
 	{ x = 0, z = STREET_Z, sizeX = AVENUE_X * 2 + W, sizeZ = W }, -- 남쪽 길
-	{ x = -AVENUE_X, z = 0, sizeX = W, sizeZ = STREET_Z * 2 }, -- 서쪽 길
-	{ x = AVENUE_X, z = 0, sizeX = W, sizeZ = STREET_Z * 2 }, -- 동쪽 길
-	{ x = -220, z = 0, sizeX = 56, sizeZ = 16 }, -- 서쪽 길 → 가구 마트 진입로
-	{ x = 220, z = 0, sizeX = 56, sizeZ = 16 }, -- 동쪽 길 → 가전·명품관 진입로
+	{ x = -AVENUE_X, z = 0, sizeX = W, sizeZ = STREET_Z * 2 - W }, -- 서쪽 길
+	{ x = AVENUE_X, z = 0, sizeX = W, sizeZ = STREET_Z * 2 - W }, -- 동쪽 길
 } :: { Road }
 
--- 집터 12곳 (집터 한 변 60, 간격 70)
-local plots: { PlotSpot } = {}
-local columns = { -70, 0, 70 }
-local rows = {
-	{ z = -128, facing = 1 }, -- 북쪽 바깥: 남쪽(북쪽 길)을 봄
-	{ z = -32, facing = -1 }, -- 북쪽 안쪽: 북쪽(북쪽 길)을 봄
-	{ z = 32, facing = 1 }, -- 남쪽 안쪽: 남쪽(남쪽 길)을 봄
-	{ z = 128, facing = -1 }, -- 남쪽 바깥: 북쪽(남쪽 길)을 봄
-}
-for _, row in ipairs(rows) do
-	for _, x in ipairs(columns) do
-		table.insert(plots, { x = x, z = row.z, facing = row.facing })
-	end
-end
-MapLayout.PLOTS = plots
+-- 집터 12곳 (한 변 60). 도로 바깥쪽에 둘러서 배치, 대문은 도로 쪽
+local PLOT_OFFSET = W / 2 + 6 + 30 -- 도로 중심에서 집터 중심까지
+MapLayout.PLOTS = {
+	-- 북쪽 4채 (남쪽을 봄)
+	{ x = -105, z = -STREET_Z - PLOT_OFFSET, fx = 0, fz = 1 },
+	{ x = -35, z = -STREET_Z - PLOT_OFFSET, fx = 0, fz = 1 },
+	{ x = 35, z = -STREET_Z - PLOT_OFFSET, fx = 0, fz = 1 },
+	{ x = 105, z = -STREET_Z - PLOT_OFFSET, fx = 0, fz = 1 },
+	-- 남쪽 4채 (북쪽을 봄)
+	{ x = -105, z = STREET_Z + PLOT_OFFSET, fx = 0, fz = -1 },
+	{ x = -35, z = STREET_Z + PLOT_OFFSET, fx = 0, fz = -1 },
+	{ x = 35, z = STREET_Z + PLOT_OFFSET, fx = 0, fz = -1 },
+	{ x = 105, z = STREET_Z + PLOT_OFFSET, fx = 0, fz = -1 },
+	-- 서쪽 2채 (동쪽을 봄)
+	{ x = -AVENUE_X - PLOT_OFFSET, z = -33, fx = 1, fz = 0 },
+	{ x = -AVENUE_X - PLOT_OFFSET, z = 33, fx = 1, fz = 0 },
+	-- 동쪽 2채 (서쪽을 봄)
+	{ x = AVENUE_X + PLOT_OFFSET, z = -33, fx = -1, fz = 0 },
+	{ x = AVENUE_X + PLOT_OFFSET, z = 33, fx = -1, fz = 0 },
+} :: { PlotSpot }
 
+-- 마을 한가운데 큰 마트 1곳 (예전 마트 2개 합친 크기)
 MapLayout.MARTS = {
-	{ id = "furniture", name = "🛋 가구 마트", shop = "furniture", x = -165, z = 0 },
-	{ id = "luxury", name = "💎 가전·명품관", shop = "luxury", x = 165, z = 0 },
+	{ id = "sushi", name = "🍣 회전 가구 마트", x = 0, z = 0, sizeX = 150, sizeZ = 80 },
 } :: { Mart }
 
 -- 미니맵에 그릴 범위
-MapLayout.BOUNDS = { minX = -290, maxX = 290, minZ = -175, maxZ = 175 }
+MapLayout.BOUNDS = { minX = -250, maxX = 250, minZ = -165, maxZ = 165 }
 
 -- 집터 바닥 중앙 CFrame (앞쪽 -Z 로컬 방향이 대문 = 도로 쪽)
 function MapLayout.plotCFrame(spot: PlotSpot): CFrame
 	local position = Vector3.new(spot.x, 0, spot.z)
-	return CFrame.lookAt(position, position + Vector3.new(0, 0, spot.facing))
+	return CFrame.lookAt(position, position + Vector3.new(spot.fx, 0, spot.fz))
 end
 
 return MapLayout

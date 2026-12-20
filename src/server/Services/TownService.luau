@@ -101,8 +101,9 @@ local function buildTree(parent: Instance, position: Vector3, scale: number)
 end
 
 -- 이 위치가 집터/도로/마트와 겹치는지
-local function isBlocked(x: number, z: number, margin: number): boolean
-	local half = Config.PLOT_SIZE / 2 + margin
+-- plotMargin: 집터 주변은 더 넓게 비워둘 때 (나무가 대문 앞을 막지 않게)
+local function isBlocked(x: number, z: number, margin: number, plotMargin: number?): boolean
+	local half = Config.PLOT_SIZE / 2 + (plotMargin or margin)
 	for _, spot in ipairs(MapLayout.PLOTS) do
 		if math.abs(x - spot.x) < half and math.abs(z - spot.z) < half then
 			return true
@@ -114,7 +115,7 @@ local function isBlocked(x: number, z: number, margin: number): boolean
 		end
 	end
 	for _, mart in ipairs(MapLayout.MARTS) do
-		if math.abs(x - mart.x) < 40 + margin and math.abs(z - mart.z) < 40 + margin then
+		if math.abs(x - mart.x) < mart.sizeX / 2 + margin and math.abs(z - mart.z) < mart.sizeZ / 2 + margin then
 			return true
 		end
 	end
@@ -122,11 +123,18 @@ local function isBlocked(x: number, z: number, margin: number): boolean
 end
 
 local function buildDecorations(parent: Instance)
-	-- 가로등: 북쪽/남쪽 길 바깥쪽을 따라, 집과 집 사이 틈에
-	for x = -245, 245, 70 do
-		for _, z in ipairs({ -80 - 15, 80 + 15 }) do
-			if not isBlocked(x, z, 0) then
-				buildLamp(parent, Vector3.new(x, 0, z))
+	-- 가로등: 각 도로 양옆을 따라 일정 간격으로 (집터·마트와 겹치면 건너뜀)
+	local sideOffset = MapLayout.ROAD_WIDTH / 2 + 2
+	for _, road in ipairs(MapLayout.ROADS) do
+		local alongX = road.sizeX > road.sizeZ
+		local length = if alongX then road.sizeX else road.sizeZ
+		for t = -length / 2 + 10, length / 2 - 10, 35 do
+			for _, side in ipairs({ -1, 1 }) do
+				local x = if alongX then road.x + t else road.x + side * sideOffset
+				local z = if alongX then road.z + side * sideOffset else road.z + t
+				if not isBlocked(x, z, 0.5) then
+					buildLamp(parent, Vector3.new(x, 0, z))
+				end
 			end
 		end
 	end
@@ -138,7 +146,7 @@ local function buildDecorations(parent: Instance)
 		for z = bounds.minZ + 10, bounds.maxZ - 10, 22 do
 			local jx = x + random:NextNumber(-6, 6)
 			local jz = z + random:NextNumber(-6, 6)
-			if random:NextNumber() < 0.55 and not isBlocked(jx, jz, 5) then
+			if random:NextNumber() < 0.55 and not isBlocked(jx, jz, 5, 14) then
 				buildTree(parent, Vector3.new(jx, 0, jz), random:NextNumber(0.8, 1.3))
 			end
 		end

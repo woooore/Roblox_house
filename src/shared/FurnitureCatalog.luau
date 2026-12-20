@@ -3,7 +3,6 @@
 
 	- price: 가격 (코인)
 	- weight: 무게. 들고 다닐 때 (무게 - 힘) × 5% 만큼 느려짐 (최소 25% 속도)
-	- shop: 파는 마트 ("furniture" = 🛋 가구 마트, "luxury" = 💎 가전·명품관)
 	- hideSpot: 숨을 수 있는 곳 설명 (M3 숨기 기능에서 사용, nil이면 못 숨음)
 	- size: 전체 크기 (히트박스)
 	- parts: 모양. offset은 가구 중심 기준. 가구의 앞쪽은 -Z
@@ -22,7 +21,6 @@ export type ItemDef = {
 	name: string,
 	price: number,
 	weight: number,
-	shop: string,
 	hideSpot: string?,
 	size: Vector3,
 	parts: { PartDef },
@@ -39,7 +37,6 @@ local WHITE = RGB(240, 240, 240)
 local items: { ItemDef } = {
 	{
 		id = "chair",
-		shop = "furniture",
 		name = "의자",
 		price = 800,
 		weight = 1,
@@ -52,7 +49,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "plant",
-		shop = "furniture",
 		name = "화분",
 		price = 500,
 		weight = 1,
@@ -64,7 +60,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "lamp",
-		shop = "furniture",
 		name = "스탠드 조명",
 		price = 1200,
 		weight = 1,
@@ -77,7 +72,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "table",
-		shop = "furniture",
 		name = "식탁",
 		price = 3000,
 		weight = 4,
@@ -93,7 +87,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "bookshelf",
-		shop = "furniture",
 		name = "책장",
 		price = 5000,
 		weight = 5,
@@ -107,7 +100,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "sofa",
-		shop = "furniture",
 		name = "소파",
 		price = 6000,
 		weight = 6,
@@ -122,7 +114,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "bed",
-		shop = "furniture",
 		name = "침대",
 		price = 8000,
 		weight = 7,
@@ -137,7 +128,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "wardrobe",
-		shop = "furniture",
 		name = "옷장",
 		price = 10000,
 		weight = 8,
@@ -152,7 +142,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "tv",
-		shop = "luxury",
 		name = "TV",
 		price = 15000,
 		weight = 5,
@@ -165,7 +154,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "fridge",
-		shop = "luxury",
 		name = "냉장고",
 		price = 20000,
 		weight = 10,
@@ -179,7 +167,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "piano",
-		shop = "luxury",
 		name = "피아노",
 		price = 60000,
 		weight = 14,
@@ -192,7 +179,6 @@ local items: { ItemDef } = {
 	},
 	{
 		id = "statue",
-		shop = "luxury",
 		name = "황금 동상",
 		price = 200000,
 		weight = 18,

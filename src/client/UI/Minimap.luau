@@ -1,6 +1,6 @@
 --[[
 	Minimap: 오른쪽 위 마을 지도.
-	- 도로, 마트(🛒), 집터(내 집 = 초록 🏠, 남의 집 = 주황, 빈 집터 = 회색), 내 위치(▲ 바라보는 방향)
+	- 도로, 마트(🍣), 집터(내 집 = 초록 🏠, 남의 집 = 주황, 빈 집터 = 회색), 내 위치(▲ 바라보는 방향)
 	- 다른 플레이어 위치는 일부러 안 보여줌 (몰래 숨어드는 게임이라서. 경비 CCTV의 가치 유지)
 ]]
 
@@ -99,9 +99,8 @@ function Minimap.start()
 
 	-- 마트
 	for _, mart in ipairs(MapLayout.MARTS) do
-		local color = if mart.shop == "luxury" then Color3.fromRGB(140, 80, 190) else Color3.fromRGB(220, 80, 70)
-		local frame = box(map, mart.x, mart.z, 72, 72, color, 3)
-		icon(frame, "🛒", 14, 4)
+		local frame = box(map, mart.x, mart.z, mart.sizeX, mart.sizeZ, Color3.fromRGB(220, 80, 70), 3)
+		icon(frame, "🍣 마트", 13, 4)
 	end
 
 	-- 집터

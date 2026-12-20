@@ -5,6 +5,9 @@
 	- 1단계~: 벽 + 지붕 + 앞쪽(마트 방향)에 문 구멍
 	- 집 앞 표지판에서 E키 꾹 → 다음 단계로 확장 (집주인만 보임)
 	- 단계·가격·경비 종류는 src/shared/HouseStages.luau
+	- 집 꾸미기(스킨): 벽·지붕·바닥 색 + 벽 스티커 (src/shared/HouseSkins.luau)
+	  클라이언트 🎨 꾸미기 화면 → Decorate 리모트 → 서버가 권한(게임패스) 확인 후 저장·적용
+	  집을 확장하면 벽 위치가 바뀌니까 스티커는 떼어짐 (색은 유지)
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
+local HouseSkins = require(ReplicatedStorage.Shared.HouseSkins)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 
@@ -23,6 +27,7 @@ local WALL_THICKNESS = 1
 local HOUSE_OFFSET_Z = 4 -- 집 건물을 집터 중앙보다 살짝 뒤로 (앞마당)
 
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
+local applyLook: (folder: Instance, plot: PlotService.Plot) -> ()
 local stageChangedHandlers: { (plot: PlotService.Plot, stage: number) -> () } = {}
 
 local function makePart(props: { [string]: any }): Part
@@ -171,6 +176,91 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 	end
 end
 
+local function getLook(player: Player): { [string]: any }?
+	local data = DataService.get(player)
+	if not data then
+		return nil
+	end
+	if type(data.HouseLook) ~= "table" then
+		data.HouseLook = { wall = "", roof = "", floor = "", stickers = {} }
+	end
+	data.HouseLook.stickers = data.HouseLook.stickers or {}
+	return data.HouseLook
+end
+
+local function paint(part: BasePart, option: HouseSkins.ColorOption?)
+	if option and option.id ~= "" then
+		part.Color = option.color
+		if option.material then
+			part.Material = option.material
+		end
+	end
+end
+
+-- 스티커 하나: 벽에 붙은 얇은 투명 판 + 이모지
+local function buildSticker(parent: Instance, plot: PlotService.Plot, entry: { [string]: any })
+	local sticker = HouseSkins.findSticker(entry.id)
+	if not sticker or type(entry.p) ~= "table" or type(entry.n) ~= "table" then
+		return
+	end
+	local localPos = Vector3.new(entry.p[1], entry.p[2], entry.p[3])
+	local localNormal = Vector3.new(entry.n[1], entry.n[2], entry.n[3])
+	if localNormal.Magnitude < 0.5 then
+		return
+	end
+	local position = plot.cframe:PointToWorldSpace(localPos)
+	local normal = plot.cframe:VectorToWorldSpace(localNormal).Unit
+	local up = if math.abs(normal.Y) > 0.9 then Vector3.new(0, 0, 1) else Vector3.new(0, 1, 0)
+
+	local part = makePart({
+		Name = "Sticker",
+		Size = Vector3.new(4, 4, 0.05),
+		-- 앞면(-Z 로컬)이 벽 바깥(normal)을 보도록
+		CFrame = CFrame.lookAt(position + normal * 0.06, position + normal * 2, up),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		Parent = parent,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.CanvasSize = Vector2.new(100, 100)
+	gui.LightInfluence = 0.3
+	gui.Parent = part
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.Text = sticker.emoji
+	label.Parent = gui
+end
+
+-- 저장된 꾸미기(색·스티커)를 지어진 건물에 입힘
+applyLook = function(folder: Instance, plot: PlotService.Plot)
+	local look = plot.owner and getLook(plot.owner)
+	if not look then
+		return
+	end
+	local wallOption = HouseSkins.findOption("wall", look.wall or "")
+	local roofOption = HouseSkins.findOption("roof", look.roof or "")
+	local floorOption = HouseSkins.findOption("floor", look.floor or "")
+	for _, part in ipairs(folder:GetChildren()) do
+		if part:IsA("BasePart") then
+			if part.Name == "Wall" then
+				paint(part, wallOption)
+			elseif part.Name == "Roof" or part.Name == "Porch" or part.Name == "FloorBand" then
+				paint(part, roofOption)
+			elseif part.Name == "HouseFloor" then
+				paint(part, floorOption)
+			end
+		end
+	end
+	for _, entry in ipairs(look.stickers) do
+		buildSticker(folder, plot, entry)
+	end
+end
+
 local function getStage(plot: PlotService.Plot): number
 	local owner = plot.owner
 	local data = owner and DataService.get(owner)
@@ -219,6 +309,7 @@ function HouseService.build(plot: PlotService.Plot)
 		buildDogHouse(folder, plot.cframe * CFrame.new(half - 10, 0, half - 10))
 	else
 		buildBuilding(folder, plot, stageNumber)
+		applyLook(folder, plot)
 	end
 	folder.Parent = plot.model
 
@@ -272,7 +363,15 @@ local function upgrade(player: Player, plot: PlotService.Plot)
 
 	data.HouseStage = nextNumber
 	player:SetAttribute("HouseStage", nextNumber)
+	local look = getLook(player)
+	local hadStickers = look ~= nil and #look.stickers > 0
+	if look then
+		look.stickers = {} -- 벽 위치가 바뀌어서 스티커는 떼어냄
+	end
 	HouseService.build(plot)
+	if hadStickers then
+		notify(player, "집이 커져서 스티커가 떼어졌어요. 🎨 꾸미기에서 다시 붙여주세요", "info")
+	end
 	local xp = Config.upgradeXp(nextStage.price)
 	local levels = DataService.addXp(player, xp)
 	notify(player, string.format("🏠 %s(으)로 확장했어요! (+%s XP)", nextStage.name, Util.formatNumber(xp)), "level")
@@ -289,8 +388,86 @@ local function upgrade(player: Player, plot: PlotService.Plot)
 	end
 end
 
-function HouseService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
+local function onDecorate(player: Player, action: any, a: any, b: any, c: any)
+	local plot = PlotService.getPlotOf(player)
+	local look = getLook(player)
+	if not plot or not look or type(action) ~= "string" then
+		return
+	end
+	if getStage(plot) < HouseSkins.MIN_STAGE then
+		notify(player, "꾸미기는 오두막부터 할 수 있어요. 먼저 집을 확장하세요!", "fail")
+		return
+	end
+
+	if action == "color" then
+		-- a = "wall" | "roof" | "floor", b = 옵션 id
+		if type(a) ~= "string" or type(b) ~= "string" then
+			return
+		end
+		local option = HouseSkins.findOption(a, b)
+		if not option then
+			return
+		end
+		if not HouseSkins.canUse(player, option.pass) then
+			notify(player, "🔒 게임패스가 필요한 스킨이에요 (🛒 상점)", "fail")
+			return
+		end
+		look[a] = b
+		HouseService.build(plot)
+	elseif action == "sticker" then
+		-- a = 스티커 id, b = 붙일 벽 파트, c = { 위치, 바깥 방향 }
+		if type(a) ~= "string" or typeof(b) ~= "Instance" or type(c) ~= "table" then
+			return
+		end
+		local sticker = HouseSkins.findSticker(a)
+		local position, normal = c[1], c[2]
+		if not sticker or typeof(position) ~= "Vector3" or typeof(normal) ~= "Vector3" then
+			return
+		end
+		if not HouseSkins.canUse(player, sticker.pass) then
+			notify(player, "🔒 게임패스가 필요한 스티커예요 (🛒 상점)", "fail")
+			return
+		end
+		local house = plot.model:FindFirstChild("House")
+		if not house or not b:IsA("BasePart") or b.Name ~= "Wall" or not b:IsDescendantOf(house) then
+			notify(player, "내 집 벽에만 붙일 수 있어요", "fail")
+			return
+		end
+		-- 그 벽 근처가 맞는지 (조작 방지)
+		local localHit = b.CFrame:PointToObjectSpace(position)
+		local halfSize = b.Size / 2 + Vector3.new(1, 1, 1)
+		if math.abs(localHit.X) > halfSize.X or math.abs(localHit.Y) > halfSize.Y or math.abs(localHit.Z) > halfSize.Z then
+			return
+		end
+		if #look.stickers >= HouseSkins.MAX_STICKERS then
+			notify(player, string.format("스티커는 %d개까지 붙일 수 있어요", HouseSkins.MAX_STICKERS), "fail")
+			return
+		end
+		local p = plot.cframe:PointToObjectSpace(position)
+		local n = plot.cframe:VectorToObjectSpace(normal.Unit)
+		local round = function(v: number): number
+			return math.floor(v * 100 + 0.5) / 100
+		end
+		table.insert(look.stickers, {
+			id = a,
+			p = { round(p.X), round(p.Y), round(p.Z) },
+			n = { round(n.X), round(n.Y), round(n.Z) },
+		})
+		HouseService.build(plot)
+	elseif action == "undoSticker" then
+		if #look.stickers > 0 then
+			table.remove(look.stickers)
+			HouseService.build(plot)
+		end
+	elseif action == "clearStickers" then
+		look.stickers = {}
+		HouseService.build(plot)
+	end
+end
+
+function HouseService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), decorateRemote: RemoteEvent)
 	notify = notifyFn
+	decorateRemote.OnServerEvent:Connect(onDecorate)
 
 	for _, plot in ipairs(PlotService.getAll()) do
 		local sign = plot.model:FindFirstChild("Sign")

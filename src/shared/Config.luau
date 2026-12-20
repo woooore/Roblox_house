@@ -97,25 +97,4 @@ function Config.levelWalkSpeed(level: number): number
 	return Config.BASE_WALKSPEED + bonus
 end
 
-return Config.STEAL_HOLD_BASE + weight * Config.STEAL_HOLD_PER_WEIGHT
-end
-
-function Config.stealXp(weight: number): number
-	return math.max(20, weight * Config.STEAL_XP_PER_WEIGHT)
-end
-
-function Config.purchaseXp(price: number): number
-	return math.max(10, math.floor(price * Config.PURCHASE_XP_RATE))
-end
-
-function Config.upgradeXp(price: number): number
-	return math.floor(price * Config.UPGRADE_XP_RATE)
-end
-
--- 레벨 n → n+1 에 필요한 경험치: 100, 240, 580, 1380, ...
-function Config.xpToNext(level: number): number
-	local raw = 100 * 2.4 ^ (level - 1)
-	return math.floor(raw / 10 + 0.5) * 10
-end
-
 return Config

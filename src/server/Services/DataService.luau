@@ -8,6 +8,7 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
@@ -50,7 +51,13 @@ local function keyFor(player: Player): string
 	return "Player_" .. player.UserId
 end
 
+-- Studio 테스트용 무제한 코인
+local function hasUnlimitedMoney(): boolean
+	return Config.STUDIO_UNLIMITED_MONEY and RunService:IsStudio()
+end
+
 local function syncAttributes(player: Player, data: PlayerData)
+	player:SetAttribute("UnlimitedMoney", if hasUnlimitedMoney() then true else nil)
 	player:SetAttribute("Money", data.Money)
 	player:SetAttribute("Level", data.Level)
 	player:SetAttribute("Xp", data.Xp)
@@ -183,7 +190,13 @@ end
 -- 돈이 충분하면 차감하고 true, 부족하면 아무것도 안 하고 false
 function DataService.trySpend(player: Player, amount: number): boolean
 	local data = DataService.get(player)
-	if not data or data.Money < amount then
+	if not data then
+		return false
+	end
+	if hasUnlimitedMoney() then
+		return true -- 테스트 중: 돈이 줄지 않음
+	end
+	if data.Money < amount then
 		return false
 	end
 	data.Money -= amount

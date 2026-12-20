@@ -68,6 +68,8 @@ src/
 | F | 숨은 곳에서 나오기 (모바일은 화면 버튼) |
 | E (1초 꾹) | 집 앞 표지판에서 집 확장 |
 
+> 지금은 테스트용으로 **Studio에서 코인 무제한** (`Config.STUDIO_UNLIMITED_MONEY = true`). 실제 서버엔 영향 없음. 돈 밸런스 테스트할 땐 `false`로.
+
 > 돈/레벨을 저장까지 테스트하려면 게임을 한 번 Publish 하고 Game Settings → Security → "Enable Studio Access to API Services" 켜기. 안 켜도 저장만 안 될 뿐 플레이는 됨.
 
 ## 진행 상황

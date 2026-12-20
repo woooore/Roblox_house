@@ -53,6 +53,9 @@ Config.DOG_CATCH_DISTANCE = 3.5
 -- 현질 테스트
 -- true로 바꾸면 Studio에서만 모든 게임패스를 가진 것처럼 테스트 가능 (실제 서버에선 무시됨)
 Config.STUDIO_GRANT_ALL_PASSES = false
+-- 테스트용: Studio 에서 플레이할 때만 코인 무제한 (돈이 줄지 않음). 실제 서버에는 영향 없음
+-- 다 테스트하면 false 로 바꾸기
+Config.STUDIO_UNLIMITED_MONEY = true
 
 -- 저장
 Config.DATASTORE_NAME = "PlayerData_v1"

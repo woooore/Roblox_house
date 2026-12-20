@@ -68,12 +68,9 @@ local function buy(player: Player, def: FurnitureCatalog.ItemDef)
 		notify(player, "이미 물건을 들고 있어요. 먼저 내려놓으세요 (G)", "fail")
 		return
 	end
-	local money = player:GetAttribute("Money") or 0
-	if money < def.price then
-		notify(player, string.format("%s이(가) %s 부족해요", Config.CURRENCY_NAME, Util.formatNumber(def.price - money)), "fail")
-		return
-	end
 	if not DataService.trySpend(player, def.price) then
+		local money = player:GetAttribute("Money") or 0
+		notify(player, string.format("%s이(가) %s 부족해요", Config.CURRENCY_NAME, Util.formatNumber(def.price - money)), "fail")
 		return
 	end
 	if not FurnitureService.giveNew(player, def) then

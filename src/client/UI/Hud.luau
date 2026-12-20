@@ -210,20 +210,50 @@ function Hud.start()
 	layout.Parent = toasts
 
 	-- 값 갱신
+	-- 침입 중에는 쌓이는 경험치(대기)까지 합쳐서 "예상 레벨"을 실시간으로 보여줌.
+	-- 바가 꽉 차면 레벨이 오르고 다음 레벨 바가 다시 차오름. 나가면 확정, 잡히면 원래대로.
+	local showToast: (message: string, kind: string) -> ()
+	local lastProjectedLevel = 0
 	local function refreshStats()
 		local money = player:GetAttribute("Money") or 0
 		local level = player:GetAttribute("Level") or 1
 		local xp = player:GetAttribute("Xp") or 0
-		local need = Config.xpToNext(level)
-		moneyLabel.Text = string.format("💰 %s %s", Util.formatNumber(money), Config.CURRENCY_NAME)
-		local pendingXp = player:GetAttribute("PendingXp") or 0
-		if pendingXp > 0 then
-			levelLabel.Text = string.format("Lv.%d   (%d / %d XP  +%d 대기)", level, xp, need, pendingXp)
-		else
-			levelLabel.Text = string.format("Lv.%d   (%d / %d XP)", level, xp, need)
+		local pendingRaw = player:GetAttribute("PendingXp") or 0
+		-- 나갈 때 게임패스/부스트 배수가 적용되니까 미리 반영
+		local pendingXp = math.floor(pendingRaw * Monetization.xpMultiplier(player, Workspace:GetServerTimeNow()))
+
+		local projectedLevel = level
+		local remaining = xp + pendingXp
+		while remaining >= Config.xpToNext(projectedLevel) do
+			remaining -= Config.xpToNext(projectedLevel)
+			projectedLevel += 1
 		end
-		xpFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
-		xpPending.Size = UDim2.fromScale(math.clamp((xp + pendingXp) / need, 0, 1), 1)
+		local need = Config.xpToNext(projectedLevel)
+
+		moneyLabel.Text = if player:GetAttribute("UnlimitedMoney")
+			then "💰 무제한 (테스트)"
+			else string.format("💰 %s %s", Util.formatNumber(money), Config.CURRENCY_NAME)
+
+		if projectedLevel > level then
+			-- 대기 경험치로 레벨이 오른 상태: 바 전체가 노란색(미확정)
+			levelLabel.Text = string.format("Lv.%d ⬆   (%d / %d XP  나가면 확정)", projectedLevel, remaining, need)
+			xpFill.Size = UDim2.fromScale(0, 1)
+			xpPending.Size = UDim2.fromScale(math.clamp(remaining / need, 0, 1), 1)
+		else
+			if pendingXp > 0 then
+				levelLabel.Text = string.format("Lv.%d   (%d / %d XP  +%d 대기)", level, xp, need, pendingXp)
+			else
+				levelLabel.Text = string.format("Lv.%d   (%d / %d XP)", level, xp, need)
+			end
+			xpFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
+			xpPending.Size = UDim2.fromScale(math.clamp(remaining / need, 0, 1), 1)
+		end
+
+		-- 침입 중 예상 레벨이 오르면 알림
+		if pendingXp > 0 and projectedLevel > lastProjectedLevel and lastProjectedLevel > 0 and showToast then
+			showToast(string.format("⬆ Lv.%d 달성! (집에서 나가면 확정)", projectedLevel), "level")
+		end
+		lastProjectedLevel = projectedLevel
 	end
 
 	local function refreshBanner()
@@ -290,7 +320,7 @@ function Hud.start()
 		end
 	end)
 
-	for _, name in ipairs({ "Money", "Level", "Xp", "PendingXp" }) do
+	for _, name in ipairs({ "Money", "Level", "Xp", "PendingXp", "UnlimitedMoney" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)
 	end
 	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp" }) do
@@ -301,7 +331,7 @@ function Hud.start()
 
 	-- 알림
 	local order = 0
-	local function showToast(message: string, kind: string)
+	showToast = function(message: string, kind: string)
 		order += 1
 		local toast = label({
 			Size = UDim2.fromOffset(400, 40),

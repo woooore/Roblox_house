@@ -83,8 +83,10 @@ local function syncAttributes(player: Player, data: PlayerData)
 		moneyValue.Parent = stats
 		stats.Parent = player
 	end
-	(stats :: any)["레벨"].Value = data.Level
-	(stats :: any)["코인"].Value = math.min(data.Money, 2 ^ 31 - 1)
+	local levelStat = stats:FindFirstChild("레벨") :: IntValue
+	local moneyStat = stats:FindFirstChild("코인") :: IntValue
+	levelStat.Value = data.Level
+	moneyStat.Value = math.min(data.Money, 2 ^ 31 - 1)
 end
 
 local function withRetries<T>(fn: () -> T, tries: number): (boolean, T | string)

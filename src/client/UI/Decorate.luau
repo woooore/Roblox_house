@@ -78,12 +78,14 @@ function Decorate.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local openButton = button(gui, "🎨 꾸미기", UDim2.fromOffset(110, 36), Color3.fromRGB(230, 120, 180))
-	openButton.Position = UDim2.fromOffset(12, 184)
+	openButton.AnchorPoint = Vector2.new(0, 1)
+	openButton.Position = UDim2.new(0, 130, 1, -16)
 	openButton.TextSize = 18
 
 	local panel = Instance.new("Frame")
-	panel.AnchorPoint = Vector2.new(0, 0.5)
-	panel.Position = UDim2.new(0, 132, 0.5, 0)
+	-- 오른쪽 아래 (왼쪽 위 채팅창·왼쪽 아래 버튼과 안 겹치게)
+	panel.AnchorPoint = Vector2.new(1, 1)
+	panel.Position = UDim2.new(1, -12, 1, -16)
 	panel.Size = UDim2.fromOffset(380, 440)
 	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
 	panel.BackgroundTransparency = 0.05

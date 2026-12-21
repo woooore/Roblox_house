@@ -18,6 +18,7 @@ local SecurityService = require(Services.SecurityService)
 local MonetizationService = require(Services.MonetizationService)
 local PotionService = require(Services.PotionService)
 local DayNightService = require(Services.DayNightService)
+local MountService = require(Services.MountService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -38,6 +39,7 @@ local buyRemote = makeRemote("BuyConveyor") -- 클라 → 서버: 회전 마트 
 local decorateRemote = makeRemote("Decorate") -- 클라 → 서버: 집 꾸미기 (색 바꾸기, 스티커)
 local tintRemote = makeRemote("FurnitureTint") -- 양방향: 가구 🎨 색 고르기 창 열기 / 색 바꾸기
 local studioTestRemote = makeRemote("StudioTestProduct") -- Studio 테스트용 상품 바로 지급
+local mountRemote = makeRemote("Mount") -- 클라 → 서버: 🦁 탈것 사기/타기/내리기
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -57,6 +59,7 @@ SecurityService.init(notify, cctvRemote)
 PotionService.init(notify)
 MonetizationService.init(notify, studioTestRemote)
 DayNightService.init()
+MountService.init(notify, mountRemote)
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)
@@ -80,6 +83,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	MonetizationService.loadPasses(player)
+	MountService.loadPlayer(player)
 
 	local plot = PlotService.assign(player)
 	if plot then

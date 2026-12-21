@@ -29,6 +29,8 @@ export type Stage = {
 	security: { string },
 }
 
+local Config = require(script.Parent.Config)
+
 local RGB = Color3.fromRGB
 local M = Enum.Material
 
@@ -198,7 +200,7 @@ local stages: { Stage } = {
 local HouseStages = {}
 
 HouseStages.MAX = #stages - 1
-HouseStages.HOUSE_OFFSET_Z = 4 -- 건물을 집터 중앙보다 살짝 뒤로 (앞마당)
+HouseStages.BACK_MARGIN = 3 -- 건물 뒤벽과 집터 뒤 경계 사이 여유 (건물은 집터 맨 뒤쪽 = 마트에서 먼 쪽)
 HouseStages.SLAB = 0.6 -- 2층 바닥 두께
 
 -- stage는 0부터 시작
@@ -218,15 +220,21 @@ function HouseStages.totalHeight(stage: Stage): number
 	return stage.floors * stage.floorHeight
 end
 
--- 집 건물 기준 CFrame (집터 CFrame 에서 살짝 뒤)
-function HouseStages.houseCFrame(plotCFrame: CFrame): CFrame
-	return plotCFrame * CFrame.new(0, 0, HouseStages.HOUSE_OFFSET_Z)
+-- 건물 중심이 집터 중심에서 뒤로(+Z) 얼마나 떨어져 있는지. 앞마당을 넓게 쓰도록 집은 맨 뒤에 붙음
+function HouseStages.houseOffsetZ(stageNumber: number): number
+	local stage = HouseStages.get(stageNumber)
+	return Config.PLOT_SIZE / 2 - HouseStages.BACK_MARGIN - stage.depth / 2
+end
+
+-- 집 건물 기준 CFrame (앞 = -Z = 도로·대문 쪽)
+function HouseStages.houseCFrame(plotCFrame: CFrame, stageNumber: number): CFrame
+	return plotCFrame * CFrame.new(0, 0, HouseStages.houseOffsetZ(stageNumber))
 end
 
 -- 이 위치가 건물 안인지 (침입 판정: 마당이 아니라 집 안에 들어가야 함)
 function HouseStages.isInside(stageNumber: number, plotCFrame: CFrame, position: Vector3): boolean
 	local stage = HouseStages.get(stageNumber)
-	local localPos = HouseStages.houseCFrame(plotCFrame):PointToObjectSpace(position)
+	local localPos = HouseStages.houseCFrame(plotCFrame, stageNumber):PointToObjectSpace(position)
 	return math.abs(localPos.X) <= stage.width / 2
 		and math.abs(localPos.Z) <= stage.depth / 2
 		and localPos.Y >= -2
@@ -235,7 +243,7 @@ end
 
 -- 옛날 저장 데이터(5단계 시절)의 단계 번호를 지금 단계로 바꿈
 HouseStages.LEGACY_MAP = { [0] = 0, [1] = 1, [2] = 2, [3] = 6, [4] = 8 }
-HouseStages.DATA_VERSION = 2
+HouseStages.DATA_VERSION = 3 -- 3: 집이 집터 뒤쪽으로 옮겨짐 (스티커 위치 초기화)
 
 HouseStages.SECURITY_NAMES = {
 	doorbell = "🔔 현관 알림벨",

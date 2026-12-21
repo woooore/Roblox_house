@@ -1,5 +1,5 @@
 --[[
-	Shop: 로벅스 상점 화면. 왼쪽 위 "🛒 상점" 버튼으로 열고 닫음.
+	Shop: 로벅스 상점 화면. 왼쪽 아래 "🛒 상점" 버튼으로 열고 닫음.
 	구매 창은 로블록스 기본 결제 창이 뜨고, 실제 지급은 서버(MonetizationService)가 함.
 ]]
 
@@ -40,11 +40,12 @@ function Shop.start()
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- 열기 버튼 (돈 표시 아래)
+	-- 열기 버튼 (왼쪽 아래 버튼 줄)
 	local openButton = Instance.new("TextButton")
 	openButton.Name = "OpenShop"
 	openButton.Size = UDim2.fromOffset(110, 36)
-	openButton.Position = UDim2.fromOffset(12, 140)
+	openButton.AnchorPoint = Vector2.new(0, 1)
+	openButton.Position = UDim2.new(0, 12, 1, -16)
 	openButton.BackgroundColor3 = Color3.fromRGB(0, 162, 255)
 	openButton.Font = Enum.Font.GothamBold
 	openButton.TextSize = 18

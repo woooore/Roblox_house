@@ -21,8 +21,6 @@ local PlotService = require(script.Parent.PlotService)
 
 local HouseService = {}
 
-local DOOR_WIDTH = 6
-local DOOR_HEIGHT = 7.5
 local WALL_THICKNESS = 1
 local STAIR_WIDTH = 5
 local STAIR_RISE = 1 -- 계단 한 칸 높이
@@ -95,23 +93,90 @@ local function trim(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage,
 	})
 end
 
--- 창문: 유리 + 창틀. axis "x" = 앞/뒤 벽(가로로 김), "z" = 옆 벽
-local function window(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage, center: Vector3, axis: string, width: number, height: number)
-	local glassSize = if axis == "x" then Vector3.new(width, height, 0.3) else Vector3.new(0.3, height, width)
-	local frameSize = if axis == "x" then Vector3.new(width + 0.8, height + 0.8, 0.2) else Vector3.new(0.2, height + 0.8, width + 0.8)
-	makePart({
-		Name = "Window",
-		Size = glassSize,
-		CFrame = houseCf * CFrame.new(center),
-		Color = Color3.fromRGB(170, 215, 245),
-		Material = Enum.Material.Glass,
-		Transparency = 0.35,
-		CanCollide = false,
-		Parent = parent,
-	})
-	-- 창틀은 유리 뒤에 살짝 크게 (벽 쪽으로)
-	local inward = if axis == "x" then Vector3.new(0, 0, if center.Z < 0 then 0.1 else -0.1) else Vector3.new(if center.X < 0 then 0.1 else -0.1, 0, 0)
-	trim(parent, houseCf, stage, frameSize, center + inward)
+export type Opening = {
+	u: number, -- 벽을 따라 가운데 위치
+	yb: number, -- 구멍 바닥 높이
+	w: number, -- 구멍 너비
+	h: number, -- 구멍 높이
+	glass: boolean, -- true = 유리창, false = 뚫린 문
+}
+
+-- 구멍(문·창문)이 뚫린 벽. side: "front"(-Z) | "back"(+Z) | "left"(-X) | "right"(+X)
+-- 벽을 세로 기둥 조각으로 나눠서 구멍 위·아래만 채움 → 창문으로 밖이 진짜 보임
+local function openWall(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage, side: string, w: number, d: number, height: number, openings: { Opening })
+	local t = WALL_THICKNESS
+	local alongX = side == "front" or side == "back"
+	local length = if alongX then w else d
+	local fixed = if side == "front" then -d / 2 elseif side == "back" then d / 2 elseif side == "left" then -w / 2 else w / 2
+
+	local function toLocal(u: number, y: number, outward: number?): Vector3
+		local o = outward or 0
+		if alongX then
+			return Vector3.new(u, y, fixed + (if fixed < 0 then -o else o))
+		end
+		return Vector3.new(fixed + (if fixed < 0 then -o else o), y, u)
+	end
+	local function sizeOf(along: number, h: number, thick: number): Vector3
+		return if alongX then Vector3.new(along, h, thick) else Vector3.new(thick, h, along)
+	end
+	local function piece(u0: number, u1: number, y0: number, y1: number)
+		if u1 - u0 < 0.05 or y1 - y0 < 0.05 then
+			return
+		end
+		wall(parent, houseCf, stage, sizeOf(u1 - u0, y1 - y0, t), toLocal((u0 + u1) / 2, (y0 + y1) / 2))
+	end
+
+	-- 구멍 가장자리마다 세로로 자름
+	local cuts = { -length / 2, length / 2 }
+	for _, o in ipairs(openings) do
+		table.insert(cuts, math.clamp(o.u - o.w / 2, -length / 2, length / 2))
+		table.insert(cuts, math.clamp(o.u + o.w / 2, -length / 2, length / 2))
+	end
+	table.sort(cuts)
+	for k = 1, #cuts - 1 do
+		local a, b = cuts[k], cuts[k + 1]
+		if b - a > 0.01 then
+			local covering = {}
+			for _, o in ipairs(openings) do
+				if o.u - o.w / 2 <= a + 0.01 and o.u + o.w / 2 >= b - 0.01 then
+					table.insert(covering, o)
+				end
+			end
+			table.sort(covering, function(x, y)
+				return x.yb < y.yb
+			end)
+			local y = 0
+			for _, o in ipairs(covering) do
+				piece(a, b, y, o.yb)
+				y = o.yb + o.h
+			end
+			piece(a, b, y, height)
+		end
+	end
+
+	-- 유리 + 창틀
+	for _, o in ipairs(openings) do
+		if o.glass then
+			makePart({
+				Name = "Window",
+				Size = sizeOf(o.w, o.h, 0.2),
+				CFrame = houseCf * CFrame.new(toLocal(o.u, o.yb + o.h / 2)),
+				Color = Color3.fromRGB(190, 225, 250),
+				Material = Enum.Material.Glass,
+				Transparency = 0.6,
+				Parent = parent,
+			})
+			local depth = t + 0.3
+			trim(parent, houseCf, stage, sizeOf(o.w + 0.8, 0.4, depth), toLocal(o.u, o.yb + o.h + 0.2))
+			trim(parent, houseCf, stage, sizeOf(o.w + 0.8, 0.4, depth + 0.4), toLocal(o.u, o.yb - 0.2))
+			trim(parent, houseCf, stage, sizeOf(0.4, o.h, depth), toLocal(o.u - o.w / 2 - 0.2, o.yb + o.h / 2))
+			trim(parent, houseCf, stage, sizeOf(0.4, o.h, depth), toLocal(o.u + o.w / 2 + 0.2, o.yb + o.h / 2))
+			if o.w >= 6 then
+				-- 큰 창은 가운데 창살
+				trim(parent, houseCf, stage, sizeOf(0.25, o.h, 0.4), toLocal(o.u, o.yb + o.h / 2))
+			end
+		end
+	end
 end
 
 -- 지붕: gable(양쪽으로 기울어진 지붕) / flat(평평한 지붕 + 난간)
@@ -205,8 +270,11 @@ local function upperFloor(parent: Instance, houseCf: CFrame, stage: HouseStages.
 	end
 	-- 계단 구멍 난간
 	trim(parent, houseCf, stage, Vector3.new(0.3, 3, runLength + 2), Vector3.new(stairX + STAIR_WIDTH / 2, h + 1.5, stairStartZ + runLength / 2 - 1))
-	-- 2층 바깥 띠
-	trim(parent, houseCf, stage, Vector3.new(w + 0.6, 0.8, d + 0.6), Vector3.new(0, h, 0))
+	-- 2층 바깥 띠 (벽 바깥에만 두름. 안쪽을 덮으면 2층 바닥을 가려버림)
+	trim(parent, houseCf, stage, Vector3.new(w + 1.6, 0.8, 0.3), Vector3.new(0, h, -d / 2 - 0.65))
+	trim(parent, houseCf, stage, Vector3.new(w + 1.6, 0.8, 0.3), Vector3.new(0, h, d / 2 + 0.65))
+	trim(parent, houseCf, stage, Vector3.new(0.3, 0.8, d + 1.6), Vector3.new(-w / 2 - 0.65, h, 0))
+	trim(parent, houseCf, stage, Vector3.new(0.3, 0.8, d + 1.6), Vector3.new(w / 2 + 0.65, h, 0))
 end
 
 local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumber: number)
@@ -214,7 +282,7 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 	local w, d = stage.width, stage.depth
 	local fh = stage.floorHeight
 	local h = HouseStages.totalHeight(stage)
-	local houseCf = HouseStages.houseCFrame(plot.cframe)
+	local houseCf = HouseStages.houseCFrame(plot.cframe, stageNumber)
 	local t = WALL_THICKNESS
 
 	-- 바닥
@@ -228,16 +296,47 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 		Parent = parent,
 	})
 
-	-- 뒤, 왼쪽, 오른쪽 벽
-	wall(parent, houseCf, stage, Vector3.new(w, h, t), Vector3.new(0, h / 2, d / 2))
-	wall(parent, houseCf, stage, Vector3.new(t, h, d), Vector3.new(-w / 2, h / 2, 0))
-	wall(parent, houseCf, stage, Vector3.new(t, h, d), Vector3.new(w / 2, h / 2, 0))
+	-- 출입문: 넓고 높게 (도망치기 쉽게)
+	local DOOR_WIDTH = math.min(10, w - 6)
+	local DOOR_HEIGHT = math.min(9, fh - 1)
 
-	-- 앞 벽 (가운데 문 구멍)
+	-- 창문 크기·위치 (층마다)
+	local big = stage.windows == "big"
+	local winW = if big then math.min(8, w / 4) else 4
+	local winH = if big then fh * 0.55 else 4
+	local winBottom = if big then 1.6 else 2.6
+	local front: { Opening } = { { u = 0, yb = 0, w = DOOR_WIDTH, h = DOOR_HEIGHT, glass = false } }
+	local back: { Opening } = {}
+	local left: { Opening } = {}
+	local right: { Opening } = {}
 	local sideWidth = (w - DOOR_WIDTH) / 2
-	wall(parent, houseCf, stage, Vector3.new(sideWidth, h, t), Vector3.new(-(DOOR_WIDTH / 2 + sideWidth / 2), h / 2, -d / 2))
-	wall(parent, houseCf, stage, Vector3.new(sideWidth, h, t), Vector3.new(DOOR_WIDTH / 2 + sideWidth / 2, h / 2, -d / 2))
-	wall(parent, houseCf, stage, Vector3.new(DOOR_WIDTH, h - DOOR_HEIGHT, t), Vector3.new(0, DOOR_HEIGHT + (h - DOOR_HEIGHT) / 2, -d / 2))
+	for floor = 1, stage.floors do
+		local yb = (floor - 1) * fh + winBottom
+		local hh = math.min(winH, fh - winBottom - 1)
+		if floor == 1 then
+			if sideWidth >= 4 then
+				local fw = math.min(winW, sideWidth - 2)
+				local fu = DOOR_WIDTH / 2 + sideWidth / 2
+				table.insert(front, { u = -fu, yb = yb, w = fw, h = hh, glass = true })
+				table.insert(front, { u = fu, yb = yb, w = fw, h = hh, glass = true })
+			end
+		else
+			table.insert(front, { u = -w / 4, yb = yb, w = winW, h = hh, glass = true })
+			table.insert(front, { u = w / 4, yb = yb, w = winW, h = hh, glass = true })
+		end
+		table.insert(back, { u = -w / 4, yb = yb, w = math.min(winW, w / 2 - 2), h = hh, glass = true })
+		table.insert(back, { u = w / 4, yb = yb, w = math.min(winW, w / 2 - 2), h = hh, glass = true })
+		local sideUs = if d >= 20 then { -d / 4, d / 4 } else { 0 }
+		for _, u in ipairs(sideUs) do
+			local sw = math.min(winW, (if d >= 20 then d / 2 else d) - 3)
+			table.insert(left, { u = u, yb = yb, w = sw, h = hh, glass = true })
+			table.insert(right, { u = u, yb = yb, w = sw, h = hh, glass = true })
+		end
+	end
+	openWall(parent, houseCf, stage, "front", w, d, h, front)
+	openWall(parent, houseCf, stage, "back", w, d, h, back)
+	openWall(parent, houseCf, stage, "left", w, d, h, left)
+	openWall(parent, houseCf, stage, "right", w, d, h, right)
 
 	-- 문틀 + 모서리 기둥
 	trim(parent, houseCf, stage, Vector3.new(0.6, DOOR_HEIGHT, t + 0.4), Vector3.new(-DOOR_WIDTH / 2 - 0.3, DOOR_HEIGHT / 2, -d / 2))
@@ -247,29 +346,6 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 		for _, cz in ipairs({ -1, 1 }) do
 			trim(parent, houseCf, stage, Vector3.new(1.4, h, 1.4), Vector3.new(cx * w / 2, h / 2, cz * d / 2))
 		end
-	end
-
-	-- 창문 (층마다)
-	local winW = if stage.windows == "big" then math.min(8, w / 4) else 3.5
-	local winH = if stage.windows == "big" then fh * 0.5 else 3
-	for floor = 1, stage.floors do
-		local y = (floor - 1) * fh + fh * 0.55
-		-- 앞 벽: 문 양옆 (1층) / 2층은 가운데도
-		local frontXs = { -(DOOR_WIDTH / 2 + sideWidth / 2), DOOR_WIDTH / 2 + sideWidth / 2 }
-		if floor > 1 then
-			table.insert(frontXs, 0)
-		end
-		for _, x in ipairs(frontXs) do
-			if sideWidth >= winW + 1 or x == 0 then
-				window(parent, houseCf, stage, Vector3.new(x, y, -d / 2 - 0.55), "x", math.min(winW, sideWidth - 1.5), winH)
-			end
-		end
-		-- 뒤 벽
-		window(parent, houseCf, stage, Vector3.new(-w / 4, y, d / 2 + 0.55), "x", winW, winH)
-		window(parent, houseCf, stage, Vector3.new(w / 4, y, d / 2 + 0.55), "x", winW, winH)
-		-- 옆 벽
-		window(parent, houseCf, stage, Vector3.new(-w / 2 - 0.55, y, 0), "z", winW, winH)
-		window(parent, houseCf, stage, Vector3.new(w / 2 + 0.55, y, 0), "z", winW, winH)
 	end
 
 	-- 2층

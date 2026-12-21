@@ -836,6 +836,143 @@ local function cabinetT(c: Color3)
 end
 
 ----------------------------------------------------------------
+-- 마당·야외 틀 (수영장, 정원, 놀이기구)
+----------------------------------------------------------------
+
+local WATER = RGB(60, 165, 235)
+
+local function poolT(W: number, D: number, rim: Color3, diving: boolean)
+	return shape(W, if diving then 3 else 1.6, D, function(add)
+		add(W, 0.3, D, 0, 0, 0, RGB(110, 190, 225), M.Concrete)
+		add(W, 1.6, 1, 0, 0, -(D / 2 - 0.5), rim, M.Marble, T)
+		add(W, 1.6, 1, 0, 0, D / 2 - 0.5, rim, M.Marble, T)
+		add(1, 1.6, D - 2, -(W / 2 - 0.5), 0, 0, rim, M.Marble, T)
+		add(1, 1.6, D - 2, W / 2 - 0.5, 0, 0, rim, M.Marble, T)
+		add(W - 2, 1.1, D - 2, 0, 0.3, 0, WATER, M.Glass, { transparency = 0.35 })
+		-- 사다리
+		add(0.2, 2.2, 0.2, W / 2 - 2.2, 0.3, -(D / 2 - 1.1), SILVER, M.Metal)
+		add(0.2, 2.2, 0.2, W / 2 - 1.2, 0.3, -(D / 2 - 1.1), SILVER, M.Metal)
+		if diving then
+			add(1.6, 0.3, 4, 0, 2.7, D / 2 - 1.5, WHITE, M.SmoothPlastic)
+			add(1.2, 1.1, 1.2, 0, 1.6, D / 2 - 0.6, SILVER, M.Metal)
+		end
+	end)
+end
+
+local function kidsPoolT(c: Color3)
+	return shape(7, 1.4, 7, function(add, addCyl)
+		addCyl(1.4, 7, 0, 0, 0, c, M.SmoothPlastic, T)
+		addCyl(0.2, 6, 0, 1.25, 0, WATER, M.Glass, { transparency = 0.3 })
+		add(0.8, 0.8, 0.8, 1.5, 1.4, 1, RGB(255, 220, 60), M.SmoothPlastic) -- 고무 오리
+	end)
+end
+
+local function sunbedT(c: Color3)
+	return shape(2.4, 1.8, 5.4, function(add)
+		add(2.4, 0.3, 5.4, 0, 0.6, 0, WHITE, M.SmoothPlastic)
+		add(2.2, 0.3, 3.4, 0, 0.9, -0.9, c, M.Fabric, T)
+		add(2.2, 0.3, 2, 0, 1.2, 1.8, c, M.Fabric, { tint = true, rot = V(30, 0, 0) })
+		for _, x in ipairs({ -1, 1 }) do
+			for _, z in ipairs({ -2.4, 2.4 }) do
+				add(0.2, 0.6, 0.2, x, 0, z, SILVER, M.Metal)
+			end
+		end
+	end)
+end
+
+local function parasolT(c: Color3)
+	return shape(6, 7, 6, function(_add, addCyl)
+		addCyl(0.4, 1.6, 0, 0, 0, BLACK, M.SmoothPlastic)
+		addCyl(6.4, 0.25, 0, 0.4, 0, WHITE, M.Metal)
+		addCyl(0.5, 6, 0, 6.2, 0, c, M.Fabric, T)
+	end)
+end
+
+local function bbqT()
+	return shape(3.6, 4, 2.4, function(add, addCyl)
+		for _, x in ipairs({ -1.4, 1.4 }) do
+			add(0.3, 2.4, 0.3, x, 0, 0, BLACK, M.Metal)
+		end
+		add(3.2, 1.2, 2.2, 0, 2.4, 0, BLACK, M.Metal, T)
+		add(2.8, 0.1, 1.8, 0, 3.6, 0, RGB(255, 110, 40), M.Neon, L)
+		add(0.8, 0.2, 0.4, -0.6, 3.7, 0, RGB(150, 60, 40), M.SmoothPlastic) -- 고기
+		add(0.8, 0.2, 0.4, 0.6, 3.7, 0.2, RGB(150, 60, 40), M.SmoothPlastic)
+	end)
+end
+
+local function trampolineT(c: Color3)
+	return shape(8, 2.2, 8, function(add, addCyl)
+		for _, x in ipairs({ -2.6, 2.6 }) do
+			for _, z in ipairs({ -2.6, 2.6 }) do
+				add(0.3, 1.8, 0.3, x, 0, z, SILVER, M.Metal)
+			end
+		end
+		addCyl(0.4, 8, 0, 1.8, 0, c, M.SmoothPlastic, T)
+		addCyl(0.45, 6.8, 0, 1.8, 0, BLACK, M.Fabric)
+	end)
+end
+
+local function swingT(c: Color3)
+	return shape(8, 7, 3, function(add)
+		for _, x in ipairs({ -3.8, 3.8 }) do
+			add(0.4, 7, 0.4, x, 0, -1.2, c, M.Metal, T)
+			add(0.4, 7, 0.4, x, 0, 1.2, c, M.Metal, T)
+		end
+		add(8, 0.4, 0.4, 0, 6.6, 0, c, M.Metal, T)
+		for _, x in ipairs({ -1.8, 1.8 }) do
+			add(0.1, 4.8, 0.1, x - 0.7, 1.8, 0, SILVER, M.Metal)
+			add(0.1, 4.8, 0.1, x + 0.7, 1.8, 0, SILVER, M.Metal)
+			add(1.8, 0.3, 1, x, 1.5, 0, RGB(240, 200, 60), M.SmoothPlastic)
+		end
+	end)
+end
+
+local function slideT(c: Color3)
+	return shape(3, 6, 10, function(add)
+		add(3, 6, 3, 0, 0, 3.5, c, M.SmoothPlastic, T) -- 계단 탑
+		add(2.4, 0.4, 8, 0, 2.6, -1.4, RGB(255, 220, 70), M.SmoothPlastic, { rot = V(-35, 0, 0) })
+	end)
+end
+
+local function gardenTreeT(leaf: Color3, size: number)
+	return shape(size, size + 4, size, function(_add, addCyl, addBall)
+		addCyl(4.5, 1.2, 0, 0, 0, DARK_WOOD, M.Wood)
+		addBall(0, size, 0, 4, 0, leaf, M.Grass, T)
+	end)
+end
+
+local function hedgeT(c: Color3)
+	return shape(6, 3, 2, function(add)
+		add(6, 3, 2, 0, 0, 0, c, M.Grass, T)
+	end)
+end
+
+local function flowerBedT(flower: Color3)
+	return shape(6, 1.6, 3, function(add, _addCyl, addBall)
+		add(6, 0.8, 3, 0, 0, 0, RGB(120, 80, 50), M.Wood)
+		add(5.6, 0.2, 2.6, 0, 0.8, 0, RGB(80, 55, 35), M.Ground)
+		for i = 0, 4 do
+			addBall(0, 0.8, -2.2 + i * 1.1, 0.9, (i % 2) * 0.8 - 0.4, flower, M.SmoothPlastic, T)
+		end
+	end)
+end
+
+local function gardenLightT(c: Color3)
+	return shape(1.2, 5, 1.2, function(add, addCyl)
+		addCyl(4, 0.4, 0, 0, 0, BLACK, M.Metal)
+		add(1.2, 1, 1.2, 0, 4, 0, c, M.Neon, TL)
+	end)
+end
+
+local function mailboxT(c: Color3)
+	return shape(1.6, 4, 2.2, function(add)
+		add(0.3, 3, 0.3, 0, 0, 0, DARK_WOOD, M.Wood)
+		add(1.6, 1, 2.2, 0, 3, 0, c, M.Metal, T)
+		add(0.1, 0.8, 0.3, 0.85, 3.4, 0.4, RGB(220, 40, 40), M.SmoothPlastic)
+	end)
+end
+
+----------------------------------------------------------------
 -- 가구 목록
 ----------------------------------------------------------------
 
@@ -974,6 +1111,22 @@ s, p = chandelierT(); addItem("chandelier", "황금 샹들리에 스탠드", 110
 s, p = goldToiletT(); addItem("gold_toilet", "황금 변기", 77000, 12, s, p)
 s, p = pcDeskT(RGB(255, 60, 60)); addItem("pc_desk_pro", "프로게이머 컴퓨터", 85000, 10, s, p, "책상 밑")
 s, p = carT(RGB(40, 40, 45)); addItem("car_black", "검정 스포츠카 모형", 270000, 20, s, p)
+
+-- 🏊 마당·야외 (앞마당 꾸미기)
+s, p = mailboxT(RGB(60, 110, 200)); addItem("mailbox", "우체통", 700, 2, s, p)
+s, p = hedgeT(RGB(60, 140, 60)); addItem("hedge", "정원 울타리 나무", 900, 3, s, p, "덤불 속")
+s, p = flowerBedT(RGB(255, 90, 140)); addItem("flower_bed", "꽃밭", 1200, 3, s, p)
+s, p = gardenLightT(RGB(255, 235, 180)); addItem("garden_light", "정원 조명", 1600, 2, s, p)
+s, p = gardenTreeT(RGB(70, 150, 70), 6); addItem("garden_tree", "정원 나무", 2500, 6, s, p, "나무 뒤")
+s, p = parasolT(RGB(230, 70, 70)); addItem("parasol", "파라솔", 3000, 3, s, p)
+s, p = sunbedT(RGB(80, 170, 230)); addItem("sunbed", "선베드", 4000, 4, s, p)
+s, p = bbqT(); addItem("bbq", "바베큐 그릴", 6000, 6, s, p)
+s, p = kidsPoolT(RGB(255, 140, 180)); addItem("kids_pool", "어린이 풀장", 8000, 5, s, p, "물속")
+s, p = trampolineT(RGB(60, 120, 220)); addItem("trampoline", "트램펄린", 12000, 8, s, p)
+s, p = swingT(RGB(220, 60, 60)); addItem("swing", "그네", 15000, 9, s, p)
+s, p = slideT(RGB(80, 180, 90)); addItem("slide", "미끄럼틀", 25000, 10, s, p)
+s, p = poolT(10, 8, WHITE, false); addItem("pool", "수영장", 60000, 18, s, p, "물속")
+s, p = poolT(16, 11, RGB(235, 230, 215), true); addItem("pool_big", "대저택 수영장 (다이빙대)", 180000, 25, s, p, "물속")
 
 local FurnitureCatalog = {}
 FurnitureCatalog.list = items

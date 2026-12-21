@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
+local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
 
 export type Plot = {
 	index: number,
@@ -194,9 +195,12 @@ function PlotService.getPlotAt(position: Vector3): Plot?
 	return nil
 end
 
--- 집 안 스폰 위치
+-- 스폰 위치: 집 현관문 바로 앞 (집은 집터 맨 뒤에 있음). 집 쪽을 바라봄
 function PlotService.getSpawnCFrame(plot: Plot): CFrame
-	return plot.cframe * CFrame.new(0, 4, 0)
+	local stageNumber = plot.model:GetAttribute("HouseStage") or 0
+	local stage = HouseStages.get(stageNumber)
+	local frontZ = HouseStages.houseOffsetZ(stageNumber) - stage.depth / 2
+	return plot.cframe * CFrame.new(0, 4, frontZ - 6) * CFrame.Angles(0, math.pi, 0)
 end
 
 -- 집 대문 바로 바깥 (쫓겨날 때 이동하는 곳)

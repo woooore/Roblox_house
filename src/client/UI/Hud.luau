@@ -48,11 +48,12 @@ function Hud.start()
 	gui.IgnoreGuiInset = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- 왼쪽 위: 돈 + 레벨
+	-- 왼쪽 아래: 돈 + 레벨 (왼쪽 위는 로블록스 채팅창 자리라서 피함)
 	local stats = Instance.new("Frame")
 	stats.Name = "Stats"
 	stats.Size = UDim2.fromOffset(240, 86)
-	stats.Position = UDim2.fromOffset(12, 12)
+	stats.AnchorPoint = Vector2.new(0, 1)
+	stats.Position = UDim2.new(0, 12, 1, -96)
 	stats.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
 	stats.BackgroundTransparency = 0.25
 	stats.Parent = gui
@@ -104,8 +105,9 @@ function Hud.start()
 	-- 돈 표시 아래: 적용 중인 효과 (패스, 부스트)
 	local buffLabel = label({
 		Name = "Buffs",
-		Size = UDim2.fromOffset(560, 26),
-		Position = UDim2.fromOffset(14, 104),
+		Size = UDim2.fromOffset(420, 26),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 14, 1, -62),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = false,
 		TextSize = 15,

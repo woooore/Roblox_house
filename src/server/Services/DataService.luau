@@ -22,6 +22,7 @@ export type PlayerData = {
 	HouseVersion: number, -- 집 단계 체계 버전 (옛 데이터 변환용)
 	LastDailyDay: number, -- 마지막으로 출석 보상 받은 날 (UTC 기준 일 번호)
 	DailyStreak: number, -- 연속 출석 일수
+	Mounts: { string }, -- 가진 탈것 id 목록
 	Furniture: { any },
 	XpBoostUntil: number, -- 경험치 부스트 끝나는 시각 (os.time)
 	ProcessedReceipts: { string }, -- 이미 지급한 결제 영수증 (중복 지급 방지)
@@ -47,6 +48,7 @@ local function defaultData(): PlayerData
 		HouseVersion = HouseStages.DATA_VERSION,
 		LastDailyDay = 0,
 		DailyStreak = 0,
+		Mounts = {},
 		Furniture = {},
 		XpBoostUntil = 0,
 		ProcessedReceipts = {},
@@ -159,10 +161,15 @@ function DataService.load(player: Player)
 					(data :: any)[key] = value
 				end
 				-- 옛날(5단계 시절) 집 단계 → 지금 10단계 체계로 변환
-				if (result.HouseVersion or 1) < HouseStages.DATA_VERSION then
+				local version = result.HouseVersion or 1
+				if version < 2 then
 					data.HouseStage = HouseStages.LEGACY_MAP[result.HouseStage or 0] or 0
-					data.HouseVersion = HouseStages.DATA_VERSION
 				end
+				if version < 3 and type(data.HouseLook) == "table" then
+					-- 집이 집터 뒤쪽으로 옮겨져서 예전 스티커 자리가 안 맞음 → 스티커만 초기화
+					data.HouseLook.stickers = {}
+				end
+				data.HouseVersion = HouseStages.DATA_VERSION
 			end
 		else
 			warn("[DataService] 불러오기 실패, 이번 접속은 저장하지 않음:", player.Name, result)

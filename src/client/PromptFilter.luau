@@ -7,6 +7,7 @@
 	- hide   : 남의 집에 놓인 숨을 수 있는 가구, 비어 있을 때, 내가 빈손이고 안 숨어 있을 때
 	- search : 내 집에 놓인 숨을 수 있는 가구 → 집주인만
 	- upgrade: 집 앞 표지판의 집 확장 → 집주인만, 최대 단계가 아닐 때
+	- tint   : 내 집에 놓인 내 가구의 🎨 색 바꾸기 → 빈손일 때
 
 	보이기만 정하는 것이고, 실제로 되는지는 서버가 다시 검사함.
 ]]
@@ -56,6 +57,8 @@ local function shouldShow(prompt: ProximityPrompt): boolean
 			and model:GetAttribute("Occupied") ~= true
 	elseif role == "search" then
 		return state == "placed" and isMine
+	elseif role == "tint" then
+		return state == "placed" and isMine and not carrying
 	elseif role == "upgrade" then
 		return isMine and model:GetAttribute("MaxStage") ~= true
 	end

@@ -2,7 +2,7 @@
 	IntrusionService: 남의 집 침입 → 돈 벌기 / 잡히면 뺏김.
 
 	규칙 (docs/기획서.md 3-3):
-	- 남의 집 영역 안에 있으면 초당 (레벨 × 100) 코인이 "임시 금액"으로 쌓임
+	- 남의 집 **건물 안**에 있으면 (마당은 안 됨) 초당 (레벨 × 100) 코인이 "임시 금액"으로 쌓임
 	- 영역 밖으로 무사히 나가면 임시 금액이 내 돈으로 확정 + 경험치
 	- 집주인 몸에 닿으면 잡힘 → 임시 금액은 집주인에게, 도둑은 대문 밖으로 쫓겨남
 	- 숨어있는 동안(Hidden Attribute)은 닿아도 안 잡힘 → 가구를 조사해서 꺼내야 함 (M3)
@@ -16,10 +16,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
+local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 local FurnitureService = require(script.Parent.FurnitureService)
@@ -134,7 +136,9 @@ local function tickPlayer(player: Player, dt: number)
 
 	local plot = PlotService.getPlotAt(root.Position)
 	local owner = plot and plot.owner
-	local intrudingPlot = if plot and owner and owner ~= player then plot else nil
+	-- 마당이 아니라 집 건물 안에 들어가야 침입
+	local inside = plot ~= nil and HouseStages.isInside(plot.model:GetAttribute("HouseStage") or 0, plot.cframe, root.Position)
+	local intrudingPlot = if plot and owner and owner ~= player and inside then plot else nil
 
 	-- 쿨다운 중인 집이면 대문 밖으로 밀어냄
 	if intrudingPlot then
@@ -166,7 +170,8 @@ local function tickPlayer(player: Player, dt: number)
 
 	-- 돈 쌓기
 	local level = player:GetAttribute("Level") or 1
-	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * dt
+	local nightMult = if Config.isNight(Lighting.ClockTime) then Config.NIGHT_INCOME_MULT else 1
+	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * nightMult * dt
 	state.pendingXp += Config.XP_PER_SECOND * dt
 	player:SetAttribute("PendingMoney", math.floor(state.pending))
 	player:SetAttribute("PendingXp", math.floor(state.pendingXp))

@@ -104,7 +104,7 @@ function Hud.start()
 	-- 돈 표시 아래: 적용 중인 효과 (패스, 부스트)
 	local buffLabel = label({
 		Name = "Buffs",
-		Size = UDim2.fromOffset(300, 26),
+		Size = UDim2.fromOffset(560, 26),
 		Position = UDim2.fromOffset(14, 104),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = false,
@@ -260,8 +260,12 @@ function Hud.start()
 		local owner = player:GetAttribute("IntrudingOwner")
 		if owner then
 			banner.Visible = true
+			local night = Config.isNight(game:GetService("Lighting").ClockTime)
 			local perSecond = Config.incomePerSecond(player:GetAttribute("Level") or 1) * Monetization.incomeMultiplier(player)
-			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중 (초당 +%s)", owner, Util.formatNumber(perSecond))
+			if night then
+				perSecond *= Config.NIGHT_INCOME_MULT
+			end
+			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중 (초당 +%s)%s", owner, Util.formatNumber(perSecond), if night then " 🌙 밤 보너스" else "")
 			bannerAmount.Text = string.format(
 				"+%s %s · +%d XP  (나가야 확정! 잡히면 몰수)",
 				Util.formatNumber(player:GetAttribute("PendingMoney") or 0),
@@ -311,7 +315,33 @@ function Hud.start()
 		if remaining > 0 then
 			table.insert(parts, string.format("⚡부스트 %d:%02d", remaining // 60, remaining % 60))
 		end
+		-- 물약
+		local now = Workspace:GetServerTimeNow()
+		if player:GetAttribute("Invisible") then
+			table.insert(parts, string.format("👻투명 %ds", math.max(0, math.floor((player:GetAttribute("InvisibleUntil") or 0) - now))))
+		end
+		if player:GetAttribute("SpeedPotion") then
+			table.insert(parts, string.format("💨스피드 %ds", math.max(0, math.floor((player:GetAttribute("SpeedUntil") or 0) - now))))
+		end
+		-- 낮/밤
+		local clock = game:GetService("Lighting").ClockTime
+		table.insert(parts, string.format("%s %02d:%02d", if Config.isNight(clock) then "🌙밤(침입 수익 x1.5)" else "🌞낮", math.floor(clock), math.floor((clock % 1) * 60)))
 		buffLabel.Text = table.concat(parts, "  ")
+
+		-- 투명 중엔 내 캐릭터에 테두리 (나만 보임)
+		local character = player.Character
+		if character then
+			local outline = character:FindFirstChild("InvisibleOutline")
+			if player:GetAttribute("Invisible") and not outline then
+				local highlight = Instance.new("Highlight")
+				highlight.Name = "InvisibleOutline"
+				highlight.FillTransparency = 1
+				highlight.OutlineColor = Color3.fromRGB(180, 220, 255)
+				highlight.Parent = character
+			elseif not player:GetAttribute("Invisible") and outline then
+				outline:Destroy()
+			end
+		end
 	end
 	task.spawn(function()
 		while true do

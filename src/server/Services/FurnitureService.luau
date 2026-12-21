@@ -30,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
 local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 
@@ -46,6 +47,7 @@ export type Item = {
 	ownerUserId: number?, -- 이 가구의 주인 (산 사람 / 훔치기 성공한 사람)
 	ownerName: string?,
 	stolen: boolean, -- 주인이 아닌 사람이 들고 있거나, 그렇게 떨어진 상태
+	tint: string?, -- 🎨 고른 색 (FurnitureCatalog.TINTS id)
 	connections: { RBXScriptConnection },
 }
 
@@ -56,6 +58,7 @@ local carrying: { [Player]: Item } = {}
 local bumpImmuneUntil: { [Player]: number } = {}
 local folder: Folder
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
+local tintRemote: RemoteEvent
 
 -- 다른 서비스(HideService 등)가 끼어들 수 있는 훅
 local createdHandlers: { (item: Item) -> () } = {}
@@ -90,7 +93,8 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?)
 	end
 	if humanoid then
 		local level = player:GetAttribute("Level") or 1
-		humanoid.WalkSpeed = Config.levelWalkSpeed(level) * factor -- 레벨이 높을수록 빠름
+		local potion = if player:GetAttribute("SpeedPotion") then Config.SPEED_POTION_MULT else 1 -- ⚡ 스피드 물약
+		humanoid.WalkSpeed = Config.levelWalkSpeed(level) * factor * potion -- 레벨이 높을수록 빠름
 		humanoid.JumpPower = Config.BASE_JUMP_POWER * factor
 		humanoid.JumpHeight = Config.BASE_JUMP_HEIGHT * factor
 	end
@@ -125,8 +129,10 @@ local function syncPlot(plot: PlotService.Plot?)
 			table.insert(list, {
 				id = item.def.id,
 				x = math.floor(localCf.X * 10 + 0.5) / 10,
+				y = math.floor((localCf.Y - FurnitureBuilder.groundOffset(item.def)) * 10 + 0.5) / 10, -- 놓인 바닥 높이 (2층이면 > 0)
 				z = math.floor(localCf.Z * 10 + 0.5) / 10,
 				r = math.floor(math.deg(yaw) + 0.5),
+				c = item.tint,
 			})
 		end
 	end
@@ -140,9 +146,25 @@ local function setPrompt(item: Item, actionText: string, holdDuration: number)
 	item.prompt.HoldDuration = holdDuration
 end
 
--- 집터 기준 좌표/회전 (y는 바닥 기준으로 자동)
-local function localPlotCFrame(def: FurnitureCatalog.ItemDef, x: number, z: number, yawRad: number): CFrame
-	return CFrame.new(x, FurnitureBuilder.groundOffset(def), z) * CFrame.Angles(0, yawRad, 0)
+-- 집터 기준 좌표/회전. floorY = 놓이는 바닥 높이 (1층 0, 2층은 2층 바닥 높이)
+local function localPlotCFrame(def: FurnitureCatalog.ItemDef, x: number, z: number, yawRad: number, floorY: number?): CFrame
+	return CFrame.new(x, (floorY or 0) + FurnitureBuilder.groundOffset(def), z) * CFrame.Angles(0, yawRad, 0)
+end
+
+-- 그 위치 아래가 2층 바닥이면 그 높이(집터 기준), 아니면 0
+local function floorHeightAt(plot: PlotService.Plot, worldX: number, fromY: number, worldZ: number): number
+	local house = plot.model:FindFirstChild("House")
+	if not house then
+		return 0
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { house }
+	local result = Workspace:Raycast(Vector3.new(worldX, fromY, worldZ), Vector3.new(0, -20, 0), params)
+	if result and result.Instance.Name == "UpperFloor" then
+		return plot.cframe:PointToObjectSpace(result.Position).Y
+	end
+	return 0
 end
 
 local function placeInPlot(item: Item, plot: PlotService.Plot, localCf: CFrame)
@@ -320,9 +342,10 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 		local prevOwnerId = item.ownerUserId
 		local prevOwnerName = item.ownerName or "누군가"
 		local wasStolen = item.stolen
+		local floorY = floorHeightAt(plot, dropPos.X, origin.Y + 1, dropPos.Z)
 		setOwner(item, plotOwner)
 		setStolenMark(item, false)
-		placeInPlot(item, plot, localPlotCFrame(def, x, z, yaw))
+		placeInPlot(item, plot, localPlotCFrame(def, x, z, yaw, floorY))
 
 		if plotOwner == player and prevOwnerId ~= nil and prevOwnerId ~= player.UserId then
 			-- 훔치기 성공!
@@ -346,6 +369,10 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 			end
 		elseif player.Parent then
 			notify(player, def.name .. "을(를) 집에 놓았어요", "success")
+		end
+		-- 내 집에 놓았으면 바로 🎨 색 고르기 창
+		if plotOwner == player and def.tintable and player.Parent then
+			tintRemote:FireClient(player, "open", item.uid, def.name)
 		end
 	else
 		-- 강제로 떨어뜨림: 그 자리 바닥에
@@ -410,8 +437,8 @@ local function onPickupRequest(player: Player, item: Item)
 	item.model:SetAttribute("WasDropped", nil)
 end
 
-local function createItem(def: FurnitureCatalog.ItemDef): Item
-	local model = FurnitureBuilder.build(def)
+local function createItem(def: FurnitureCatalog.ItemDef, tint: string?): Item
+	local model = FurnitureBuilder.build(def, tint)
 	local uid = HttpService:GenerateGUID(false)
 	model:SetAttribute("Uid", uid)
 
@@ -449,9 +476,30 @@ local function createItem(def: FurnitureCatalog.ItemDef): Item
 		ownerUserId = nil,
 		ownerName = nil,
 		stolen = false,
+		tint = if FurnitureCatalog.getTint(tint) then tint else nil,
 		connections = {},
 	}
 	items[uid] = item
+
+	-- 내 집 가구 🎨 색 바꾸기 (색을 바꿀 수 있는 가구만)
+	if def.tintable then
+		local tintPrompt = Instance.new("ProximityPrompt")
+		tintPrompt.Name = "TintPrompt"
+		tintPrompt.ObjectText = def.name
+		tintPrompt.ActionText = "🎨 색 바꾸기"
+		tintPrompt.KeyboardKeyCode = Enum.KeyCode.R
+		tintPrompt.HoldDuration = 0
+		tintPrompt.MaxActivationDistance = 8
+		tintPrompt.RequiresLineOfSight = false
+		tintPrompt.UIOffset = Vector2.new(0, 70)
+		tintPrompt:SetAttribute("Role", "tint")
+		tintPrompt.Parent = model.PrimaryPart
+		tintPrompt.Triggered:Connect(function(player)
+			if item.state == "placed" and item.ownerUserId == player.UserId then
+				tintRemote:FireClient(player, "open", item.uid, def.name)
+			end
+		end)
+	end
 
 	prompt.Triggered:Connect(function(player)
 		onPickupRequest(player, item)
@@ -520,9 +568,9 @@ function FurnitureService.loadPlot(player: Player, plot: PlotService.Plot)
 	for _, entry in ipairs(data.Furniture) do
 		local def = FurnitureCatalog.get(entry.id)
 		if def then
-			local item = createItem(def)
+			local item = createItem(def, entry.c)
 			setOwner(item, player)
-			placeInPlot(item, plot, localPlotCFrame(def, entry.x or 0, entry.z or 0, math.rad(entry.r or 0)))
+			placeInPlot(item, plot, localPlotCFrame(def, entry.x or 0, entry.z or 0, math.rad(entry.r or 0), entry.y))
 		end
 	end
 	syncPlot(plot)
@@ -582,8 +630,35 @@ local function despawnOldDrops()
 	end
 end
 
-function FurnitureService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), dropRemote: RemoteEvent)
+-- 🎨 색 바꾸기 요청: 내 집에 놓인 내 가구만, ✨ 색은 게임패스 필요
+local function onTintRequest(player: Player, action: any, uid: any, tintId: any)
+	if action ~= "set" or type(uid) ~= "string" or type(tintId) ~= "string" then
+		return
+	end
+	local item = items[uid]
+	if not item or item.state ~= "placed" or item.ownerUserId ~= player.UserId or not item.plot or item.plot.owner ~= player then
+		return
+	end
+	if not item.def.tintable then
+		return
+	end
+	local tint = FurnitureCatalog.getTint(tintId)
+	if tintId ~= "" and not tint then
+		return
+	end
+	if tint and tint.pass and not Monetization.hasPass(player, tint.pass) then
+		notify(player, "🔒 ✨ 색은 프리미엄 인테리어 게임패스가 필요해요 (🛒 상점)", "fail")
+		return
+	end
+	item.tint = if tint then tint.id else nil
+	FurnitureBuilder.applyTint(item.model, item.def, item.tint)
+	syncPlot(item.plot)
+end
+
+function FurnitureService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), dropRemote: RemoteEvent, tintRemoteEvent: RemoteEvent)
 	notify = notifyFn
+	tintRemote = tintRemoteEvent
+	tintRemote.OnServerEvent:Connect(onTintRequest)
 
 	folder = Instance.new("Folder")
 	folder.Name = "Furniture"
@@ -591,9 +666,11 @@ function FurnitureService.init(notifyFn: (player: Player, message: string, kind:
 
 	-- 레벨이 오르거나 다시 태어나면 이동속도 갱신
 	local function watchPlayer(player: Player)
-		player:GetAttributeChangedSignal("Level"):Connect(function()
-			FurnitureService.refreshSpeed(player)
-		end)
+		for _, attribute in ipairs({ "Level", "SpeedPotion" }) do
+			player:GetAttributeChangedSignal(attribute):Connect(function()
+				FurnitureService.refreshSpeed(player)
+			end)
+		end
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Humanoid", 10)
 			FurnitureService.refreshSpeed(player)

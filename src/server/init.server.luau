@@ -16,6 +16,8 @@ local HideService = require(Services.HideService)
 local HouseService = require(Services.HouseService)
 local SecurityService = require(Services.SecurityService)
 local MonetizationService = require(Services.MonetizationService)
+local PotionService = require(Services.PotionService)
+local DayNightService = require(Services.DayNightService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -34,6 +36,8 @@ local exitHideRemote = makeRemote("ExitHide") -- 클라 → 서버: 숨은 곳�
 local cctvRemote = makeRemote("CctvPing") -- 서버 → 집주인: CCTV에 찍힌 도둑 표시
 local buyRemote = makeRemote("BuyConveyor") -- 클라 → 서버: 회전 마트 벨트 위 가구 구매
 local decorateRemote = makeRemote("Decorate") -- 클라 → 서버: 집 꾸미기 (색 바꾸기, 스티커)
+local tintRemote = makeRemote("FurnitureTint") -- 양방향: 가구 🎨 색 고르기 창 열기 / 색 바꾸기
+local studioTestRemote = makeRemote("StudioTestProduct") -- Studio 테스트용 상품 바로 지급
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -44,13 +48,15 @@ end
 DataService.init()
 TownService.init()
 PlotService.init()
-FurnitureService.init(notify, dropRemote)
+FurnitureService.init(notify, dropRemote, tintRemote)
 HideService.init(notify, exitHideRemote) -- loadPlot 전에 초기화해야 가구에 숨기 프롬프트가 붙음
 MarketService.init(notify, buyRemote)
 IntrusionService.init(notify)
 HouseService.init(notify, decorateRemote)
 SecurityService.init(notify, cctvRemote)
-MonetizationService.init(notify)
+PotionService.init(notify)
+MonetizationService.init(notify, studioTestRemote)
+DayNightService.init()
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)
@@ -82,7 +88,13 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("HouseStage", HouseService.getStage(plot))
 	end
 	sendHome(player)
-	notify(player, "환영해요! 여기가 당신의 집터예요 🐶 마을 가운데 🍣 회전 가구 마트에서 가구를 사보세요", "info")
+	notify(player, "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 🍣 회전 가구 마트에서 가구를 사보세요", "info")
+
+	-- 📅 출석 보상
+	local reward, streak = DataService.claimDaily(player)
+	if reward > 0 then
+		notify(player, string.format("📅 출석 %d일째! +%s 코인 (매일 오면 7일까지 커져요)", streak, string.format("%d", reward)), "level")
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

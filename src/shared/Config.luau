@@ -52,6 +52,18 @@ Config.DOG_CATCH_DISTANCE = 3.5
 
 -- 현질 테스트
 -- true로 바꾸면 Studio에서만 모든 게임패스를 가진 것처럼 테스트 가능 (실제 서버에선 무시됨)
+-- 출석 보상: (기본 × 연속 일수) + (레벨 × 레벨당) 코인. 연속은 최대 7일
+Config.DAILY_REWARD_BASE = 1000
+Config.DAILY_REWARD_PER_LEVEL = 200
+
+-- 낮/밤: 하루(24시간)가 몇 분에 지나가는지. 밤(19시~6시)엔 침입 수익 보너스
+Config.DAY_LENGTH_MINUTES = 12
+Config.NIGHT_INCOME_MULT = 1.5
+
+-- 물약 (유료 상품)
+Config.POTION_SECONDS = 60
+Config.SPEED_POTION_MULT = 1.5
+
 Config.STUDIO_GRANT_ALL_PASSES = false
 -- 테스트용: Studio 에서 플레이할 때만 코인 무제한 (돈이 줄지 않음). 실제 서버에는 영향 없음
 -- 다 테스트하면 false 로 바꾸기
@@ -92,6 +104,11 @@ end
 function Config.xpToNext(level: number): number
 	local raw = 30 + 20 * (level - 1) ^ 1.5
 	return math.floor(raw / 10 + 0.5) * 10
+end
+
+-- 밤인지 (Lighting.ClockTime 기준)
+function Config.isNight(clockTime: number): boolean
+	return clockTime >= 19 or clockTime < 6
 end
 
 -- 레벨별 기본 이동속도 (가구를 들면 여기에 무게 배율이 곱해짐)

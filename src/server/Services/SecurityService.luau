@@ -26,6 +26,8 @@ type Dog = {
 	home: CFrame,
 	plot: PlotService.Plot,
 	target: Player?,
+	label: TextLabel,
+	barkedAt: { [Player]: number }, -- 마당 손님에게 마지막으로 짖은 시각
 }
 
 local SecurityService = {}
@@ -62,7 +64,7 @@ end
 
 local function buildDog(plot: PlotService.Plot): Dog
 	local half = Config.PLOT_SIZE / 2
-	local home = plot.cframe * CFrame.new(half - 6, DOG_HEIGHT, -half + 6)
+	local home = plot.cframe * CFrame.new(half - 6, DOG_HEIGHT, -half + 11) -- 개집 앞
 
 	local model = Instance.new("Model")
 	model.Name = "GuardDog"
@@ -114,7 +116,7 @@ local function buildDog(plot: PlotService.Plot): Dog
 	local house = plot.model:FindFirstChild("House")
 	model.Parent = house or plot.model
 
-	return { model = model, body = body, home = home, plot = plot, target = nil }
+	return { model = model, body = body, home = home, plot = plot, target = nil, label = label, barkedAt = {} }
 end
 
 local function removeDog(plot: PlotService.Plot)
@@ -134,19 +136,28 @@ local function getRoot(player: Player): BasePart?
 	return (character :: Model):FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+local function isInvisible(player: Player): boolean
+	return player:GetAttribute("Invisible") == true -- 👻 투명 물약
+end
+
+-- 경비견 행동 (매 프레임)
+-- 1) 집 안 도둑 → 짖으면서 쫓아가서 잡음 (집주인에게 알림)
+-- 2) 마당에 온 손님 → 그 자리에서 짖어서 집주인에게 알림
+-- 3) 아무도 없으면 → 집주인이 집에 있으면 졸졸 따라다님, 없으면 개집 앞에서 대기
 local function updateDog(dog: Dog, dt: number)
 	local plot = dog.plot
-	if not plot.owner then
+	local owner = plot.owner
+	if not owner then
 		return
 	end
-
-	-- 가장 가까운 (숨지 않은) 도둑
 	local current = dog.model:GetPivot()
+
+	-- 1) 가장 가까운 (숨지 않고 투명하지 않은) 도둑
 	local best: Player? = nil
 	local bestRoot: BasePart? = nil
 	local bestDist = math.huge
 	for _, thief in ipairs(IntrusionService.getIntruders(plot)) do
-		if not HideService.isHiding(thief) then
+		if not HideService.isHiding(thief) and not isInvisible(thief) then
 			local root = getRoot(thief)
 			if root then
 				local dist = (root.Position - current.Position).Magnitude
@@ -160,15 +171,45 @@ local function updateDog(dog: Dog, dt: number)
 	if best ~= dog.target then
 		dog.target = best
 		if best then
-			notify(best, "🐕 경비견이 쫓아와요! 도망쳐요!", "fail")
+			notify(best, "🐕 멍멍! 경비견이 쫓아와요! 도망쳐요!", "fail")
+			notify(owner, string.format("🐕 멍멍! 경비견이 %s님을 쫓고 있어요!", best.DisplayName), "fail")
 		end
 	end
 
+	-- 2) 마당에 들어온 손님 (집 안은 아님)
+	local barking = best ~= nil
+	local now = os.clock()
+	if not best then
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= owner and not isInvisible(other) then
+				local root = getRoot(other)
+				if root and PlotService.getPlotAt(root.Position) == plot then
+					barking = true
+					if now - (dog.barkedAt[other] or 0) > 20 then
+						dog.barkedAt[other] = now
+						notify(owner, string.format("🐕 멍멍! %s님이 마당에 왔어요", other.DisplayName), "info")
+					end
+				end
+			end
+		end
+	end
+	dog.label.Text = if barking then (if math.floor(now * 3) % 2 == 0 then "🐕 멍! 멍!" else "🐕 왈! 왈!") else "🐕 경비견"
+	dog.label.TextColor3 = if barking then Color3.fromRGB(255, 120, 100) else Color3.new(1, 1, 1)
+
+	-- 어디로 갈지
 	local goal: Vector3
+	local stopDistance = 0.2
 	if bestRoot then
 		goal = bestRoot.Position
 	else
-		goal = dog.home.Position
+		-- 3) 집주인이 우리 집터에 있으면 따라다님
+		local ownerRoot = getRoot(owner)
+		if ownerRoot and PlotService.getPlotAt(ownerRoot.Position) == plot then
+			goal = ownerRoot.Position
+			stopDistance = 4
+		else
+			goal = dog.home.Position
+		end
 	end
 	goal = Vector3.new(goal.X, dog.home.Position.Y, goal.Z)
 
@@ -178,18 +219,20 @@ local function updateDog(dog: Dog, dt: number)
 
 	if best and bestRoot then
 		local horizontal = (bestRoot.Position - current.Position) * Vector3.new(1, 0, 1)
-		if horizontal.Magnitude <= Config.DOG_CATCH_DISTANCE then
+		local sameFloor = math.abs(bestRoot.Position.Y - current.Position.Y) < 5 -- 2층에 있으면 못 잡음
+		if horizontal.Magnitude <= Config.DOG_CATCH_DISTANCE and sameFloor then
 			IntrusionService.catchBy(best, "🐕 경비견")
 			dog.target = nil
 			return
 		end
 	end
 
-	if distance < 0.2 then
+	if distance < stopDistance then
 		return
 	end
 
-	local step = math.min(distance, Config.DOG_SPEED * dt)
+	local speed = if best then Config.DOG_SPEED else Config.DOG_SPEED * 0.7
+	local step = math.min(distance - stopDistance + 0.1, speed * dt)
 	local newPos = current.Position + flat.Unit * step
 
 	-- 집터 밖으로는 안 나감
@@ -198,8 +241,8 @@ local function updateDog(dog: Dog, dt: number)
 	localPos = Vector3.new(math.clamp(localPos.X, -limit, limit), localPos.Y, math.clamp(localPos.Z, -limit, limit))
 	newPos = plot.cframe:PointToWorldSpace(localPos)
 
-	-- 살짝 통통 뛰는 느낌
-	local bob = if best then math.abs(math.sin(os.clock() * 12)) * 0.3 else 0
+	-- 통통 뛰는 느낌 (쫓을 때 더 크게)
+	local bob = math.abs(math.sin(os.clock() * (if best then 12 else 8))) * (if best then 0.3 else 0.15)
 	dog.model:PivotTo(CFrame.lookAt(newPos + Vector3.new(0, bob, 0), newPos + flat.Unit + Vector3.new(0, bob, 0)))
 end
 
@@ -216,6 +259,9 @@ function SecurityService.init(notifyFn: (player: Player, message: string, kind: 
 		local owner = plot.owner
 		if not owner then
 			return
+		end
+		if isInvisible(thief) then
+			return -- 👻 투명 물약: 알림벨·CCTV 에 안 걸림
 		end
 		local stage = HouseService.getStage(plot)
 		if HouseStages.has(stage, "doorbell") then
@@ -255,7 +301,7 @@ function SecurityService.init(notifyFn: (player: Player, message: string, kind: 
 			local owner = plot.owner
 			if owner and HouseStages.has(HouseService.getStage(plot), "cctv") then
 				for _, thief in ipairs(IntrusionService.getIntruders(plot)) do
-					if now - (lastCctv[thief] or 0) >= Config.CCTV_INTERVAL then
+					if now - (lastCctv[thief] or 0) >= Config.CCTV_INTERVAL and not isInvisible(thief) then
 						cctvPing(owner, thief)
 					end
 				end

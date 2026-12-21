@@ -13,7 +13,8 @@ local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
 
 local FurnitureBuilder = {}
 
-function FurnitureBuilder.build(def: FurnitureCatalog.ItemDef): Model
+-- options.noLight = true 면 불빛(PointLight)을 안 붙임 (마트 벨트처럼 많이 띄울 때)
+function FurnitureBuilder.build(def: FurnitureCatalog.ItemDef, tintId: string?, options: { noLight: boolean? }?): Model
 	local model = Instance.new("Model")
 	model.Name = def.name
 
@@ -28,6 +29,7 @@ function FurnitureBuilder.build(def: FurnitureCatalog.ItemDef): Model
 	root.Parent = model
 	model.PrimaryPart = root
 
+	local lightAdded = false
 	for i, partDef in ipairs(def.parts) do
 		local part = Instance.new("Part")
 		part.Name = "Part" .. i
@@ -35,13 +37,30 @@ function FurnitureBuilder.build(def: FurnitureCatalog.ItemDef): Model
 		part.Size = partDef.size
 		part.Color = partDef.color
 		part.Material = partDef.material or Enum.Material.SmoothPlastic
+		part.Transparency = partDef.transparency or 0
 		if partDef.shape then
 			part.Shape = partDef.shape
 		end
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.CFrame = CFrame.new(partDef.offset)
+		local cf = CFrame.new(partDef.offset)
+		if partDef.rot then
+			cf *= CFrame.Angles(math.rad(partDef.rot.X), math.rad(partDef.rot.Y), math.rad(partDef.rot.Z))
+		end
+		part.CFrame = cf
 		part.Parent = model
+
+		-- 불빛: 가구 하나에 PointLight 하나 (첫 번째 빛나는 부분에)
+		if partDef.light and not lightAdded and not (options and options.noLight) then
+			local light = Instance.new("PointLight")
+			light.Name = "FurnitureLight"
+			light.Range = def.lightRange or 16
+			light.Brightness = 1.4
+			light.Shadows = true
+			light.Color = partDef.color
+			light.Parent = part
+			lightAdded = true
+		end
 
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = root
@@ -50,7 +69,27 @@ function FurnitureBuilder.build(def: FurnitureCatalog.ItemDef): Model
 	end
 
 	model:SetAttribute("ItemId", def.id)
+	FurnitureBuilder.applyTint(model, def, tintId)
 	return model
+end
+
+-- 🎨 색 입히기 (tint = true 인 부분만). tintId 가 없거나 "" 면 원래 색
+function FurnitureBuilder.applyTint(model: Model, def: FurnitureCatalog.ItemDef, tintId: string?)
+	local tint = FurnitureCatalog.getTint(tintId)
+	for i, partDef in ipairs(def.parts) do
+		if partDef.tint then
+			local part = model:FindFirstChild("Part" .. i) :: BasePart?
+			if part then
+				part.Color = if tint then tint.color else partDef.color
+				part.Material = if tint and tint.material then tint.material else (partDef.material or Enum.Material.SmoothPlastic)
+				local light = part:FindFirstChild("FurnitureLight") :: PointLight?
+				if light then
+					light.Color = part.Color
+				end
+			end
+		end
+	end
+	model:SetAttribute("Tint", if tint then tint.id else nil)
 end
 
 -- 바닥(y=0) 위에 놓일 때 Root의 높이

@@ -1,10 +1,11 @@
 --[[
 	회전초밥식 가구 컨베이어 벨트 (마을 가운데 마트).
 
-	- 벨트는 마트 안의 직사각형 고리. 가구들이 일정한 속도로 계속 돌아감
-	- 위치는 "서버 시간"만으로 계산 → 서버와 모든 클라이언트가 같은 위치를 봄
-	  (그래서 움직이는 모델은 각자 화면(클라이언트)에서만 그림 = 부드럽고 서버 부담 없음)
-	- 구매 요청이 오면 서버가 지금 그 칸이 플레이어 근처에 있는지 다시 계산해서 확인
+	- 벨트 위 24칸. 가격대 4개(싼 것 ~ 비싼 것)가 칸마다 번갈아 → 골고루 섞여서 지나감
+	- 5분마다 3칸씩 새 가구로 교체 (전체 약 100종이 돌아가면서 나옴)
+	  · 새로 들어온 가구엔 🆕 표시, 그중 하나는 30% 할인 🔥
+	- 위치·진열 상품·가격은 전부 "서버 시간"만으로 계산 → 서버와 모든 클라이언트가 같은 걸 봄
+	- 구매 요청이 오면 서버가 지금 그 칸에 그 가구가 있는지, 플레이어 근처인지 다시 계산해서 확인
 ]]
 
 local FurnitureCatalog = require(script.Parent.FurnitureCatalog)
@@ -24,14 +25,71 @@ Conveyor.BUY_DISTANCE = 16 -- 이 거리 안에 있어야 구매 가능 (서버 
 
 Conveyor.PERIMETER = 4 * (Conveyor.HALF_X + Conveyor.HALF_Z)
 
--- 벨트에 올라가는 가구 순서: 카탈로그 전체를 두 바퀴 (싼 것/비싼 것이 섞여서 지나감)
-local slots: { string } = {}
-for _ = 1, 2 do
-	for _, def in ipairs(FurnitureCatalog.list) do
-		table.insert(slots, def.id)
+Conveyor.SLOT_COUNT = 24
+Conveyor.ROTATE_SECONDS = 300 -- 5분마다
+Conveyor.REPLACE_COUNT = 3 -- 3개씩 교체
+Conveyor.SALE_DISCOUNT = 0.3 -- 할인 상품 30% 할인
+
+-- 가격대별 가구 순서 (고정 시드로 섞음 → 서버·클라 모두 같은 순서)
+local tierOrder: { { string } } = {}
+do
+	local random = Random.new(20261221)
+	for tier = 1, 4 do
+		local ids = {}
+		for _, def in ipairs(FurnitureCatalog.byTier[tier]) do
+			table.insert(ids, def.id)
+		end
+		for i = #ids, 2, -1 do
+			local j = random:NextInteger(1, i)
+			ids[i], ids[j] = ids[j], ids[i]
+		end
+		tierOrder[tier] = ids
 	end
 end
-Conveyor.SLOTS = slots
+
+-- 지금까지 몇 번째로 교체된 가구가 이 칸에 있는지 (교체 번호 g)
+-- 교체는 g = 0, 1, 2, ... 순서로 일어나고, g 번째 교체는 (g % 24 + 1) 번 칸에 들어감
+local function replacementNumber(slotIndex: number, serverTime: number): (number, number)
+	local epoch = math.floor(serverTime / Conveyor.ROTATE_SECONDS)
+	local latest = epoch * Conveyor.REPLACE_COUNT + Conveyor.REPLACE_COUNT - 1
+	local g = latest - ((latest - (slotIndex - 1)) % Conveyor.SLOT_COUNT)
+	return g, epoch
+end
+
+-- 이 칸에 지금 있는 가구 id
+function Conveyor.itemAt(slotIndex: number, serverTime: number): string
+	local g = replacementNumber(slotIndex, serverTime)
+	local tier = g % 4 + 1 -- 칸마다 가격대가 번갈아
+	local list = tierOrder[tier]
+	return list[math.floor(g / 4) % #list + 1]
+end
+
+-- 🆕 이번 5분에 새로 들어온 가구인지 / 🔥 할인 중인지
+function Conveyor.isNew(slotIndex: number, serverTime: number): boolean
+	local g, epoch = replacementNumber(slotIndex, serverTime)
+	return g >= epoch * Conveyor.REPLACE_COUNT
+end
+
+function Conveyor.isSale(slotIndex: number, serverTime: number): boolean
+	local g, epoch = replacementNumber(slotIndex, serverTime)
+	return g == epoch * Conveyor.REPLACE_COUNT + Conveyor.REPLACE_COUNT - 1
+end
+
+function Conveyor.priceAt(slotIndex: number, serverTime: number): number
+	local def = FurnitureCatalog.get(Conveyor.itemAt(slotIndex, serverTime))
+	if not def then
+		return math.huge
+	end
+	if Conveyor.isSale(slotIndex, serverTime) then
+		return math.floor(def.price * (1 - Conveyor.SALE_DISCOUNT))
+	end
+	return def.price
+end
+
+-- 다음 교체까지 남은 초
+function Conveyor.secondsToNextRotation(serverTime: number): number
+	return Conveyor.ROTATE_SECONDS - (serverTime % Conveyor.ROTATE_SECONDS)
+end
 
 -- 벨트 위 거리(0 ~ 둘레) → 위치, 바깥쪽 방향
 local function pointAt(distance: number): (Vector3, Vector3)
@@ -60,9 +118,9 @@ end
 
 -- slotIndex 번 가구의 지금(serverTime) 위치. 가구 앞면(-Z)이 벨트 바깥(손님 쪽)을 봄
 function Conveyor.slotCFrame(slotIndex: number, serverTime: number): CFrame
-	local def = FurnitureCatalog.get(Conveyor.SLOTS[slotIndex])
+	local def = FurnitureCatalog.get(Conveyor.itemAt(slotIndex, serverTime))
 	local height = if def then def.size.Y / 2 else 1
-	local spacing = Conveyor.PERIMETER / #Conveyor.SLOTS
+	local spacing = Conveyor.PERIMETER / Conveyor.SLOT_COUNT
 	local distance = (slotIndex - 1) * spacing + serverTime * Conveyor.SPEED
 	local offset, outward = pointAt(distance)
 	local position = Conveyor.CENTER + offset + Vector3.new(0, Conveyor.BELT_TOP + height, 0)

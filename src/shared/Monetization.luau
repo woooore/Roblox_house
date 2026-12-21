@@ -25,6 +25,7 @@ export type Product = {
 	robux: number,
 	coins: number?, -- 코인 지급
 	boostMinutes: number?, -- 경험치 2배 부스트 시간
+	potion: string?, -- 물약 종류 ("invisible" | "speed")
 }
 
 local Monetization = {}
@@ -106,6 +107,22 @@ Monetization.PRODUCTS = {
 		description = "30분 동안 경험치 2배 (여러 번 사면 시간 누적)",
 		robux = 49,
 		boostMinutes = 30,
+	},
+	{
+		key = "Invisible60",
+		id = 0,
+		name = "👻 투명 물약 (1분)",
+		description = "1분 동안 투명! 경비견·CCTV·알림벨에 안 걸림 (집주인 몸에 닿으면 잡혀요)",
+		robux = 29,
+		potion = "invisible",
+	},
+	{
+		key = "Speed60",
+		id = 0,
+		name = "⚡ 스피드 물약 (1분)",
+		description = "1분 동안 이동속도 1.5배",
+		robux = 19,
+		potion = "speed",
 	},
 } :: { Product }
 

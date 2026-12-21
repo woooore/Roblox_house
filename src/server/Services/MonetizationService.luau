@@ -20,6 +20,7 @@ local Util = require(ReplicatedStorage.Shared.Util)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local DataService = require(script.Parent.DataService)
 local FurnitureService = require(script.Parent.FurnitureService)
+local PotionService = require(script.Parent.PotionService)
 
 local MonetizationService = {}
 
@@ -62,6 +63,9 @@ local function grantProduct(player: Player, product: Monetization.Product)
 		DataService.addXpBoost(player, product.boostMinutes * 60)
 		notify(player, string.format("⚡ 경험치 2배 부스트 %d분 추가!", product.boostMinutes), "level")
 	end
+	if product.potion then
+		PotionService.give(player, product.potion)
+	end
 end
 
 local function processReceipt(receipt): Enum.ProductPurchaseDecision
@@ -99,8 +103,29 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
-function MonetizationService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
+function MonetizationService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), studioTestRemote: RemoteEvent)
 	notify = notifyFn
+
+	-- Studio 테스트용: 상품 ID 등록 전에도 상점에서 눌러보면 바로 지급 (실제 서버에서는 무시)
+	studioTestRemote.OnServerEvent:Connect(function(player, key)
+		if not RunService:IsStudio() or type(key) ~= "string" then
+			return
+		end
+		for _, product in ipairs(Monetization.PRODUCTS) do
+			if product.key == key then
+				grantProduct(player, product)
+				return
+			end
+		end
+		for _, pass in ipairs(Monetization.PASSES) do
+			if pass.key == key then
+				grantPass(player, pass)
+				notify(player, string.format("(테스트) %s 지급!", pass.name), "level")
+				FurnitureService.refreshSpeed(player)
+				return
+			end
+		end
+	end)
 
 	MarketplaceService.ProcessReceipt = processReceipt
 

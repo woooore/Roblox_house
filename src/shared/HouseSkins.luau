@@ -3,7 +3,7 @@
 
 	- pass 가 없는 옵션은 무료. pass 가 있으면 그 게임패스(Monetization.PASSES)를 사야 사용 가능
 	- 스티커는 이모지라서 이미지 업로드 없이 바로 사용 가능
-	- 꾸미기는 오두막(1단계) 이상부터. 집을 확장하면 스티커는 떼어짐 (벽 위치가 바뀌어서)
+	- 처음 집부터 꾸미기 가능. 집을 확장하면 스티커는 떼어짐 (벽 위치가 바뀌어서)
 ]]
 
 local Monetization = require(script.Parent.Monetization)
@@ -28,7 +28,7 @@ local M = Enum.Material
 local HouseSkins = {}
 
 HouseSkins.MAX_STICKERS = 30
-HouseSkins.MIN_STAGE = 1 -- 오두막부터 꾸미기 가능
+HouseSkins.MIN_STAGE = 0 -- 처음 집부터 꾸미기 가능
 
 -- id = "" 는 "기본" (집 단계 원래 색)
 HouseSkins.WALLS = {

@@ -63,23 +63,23 @@ local function addBillboard(part: BasePart, offsetY: number, lines: { string }, 
 	end
 end
 
-local function buy(player: Player, def: FurnitureCatalog.ItemDef)
+local function buy(player: Player, def: FurnitureCatalog.ItemDef, price: number, onSale: boolean)
 	if FurnitureService.isCarrying(player) then
 		notify(player, "이미 물건을 들고 있어요. 먼저 내려놓으세요 (G)", "fail")
 		return
 	end
-	if not DataService.trySpend(player, def.price) then
+	if not DataService.trySpend(player, price) then
 		local money = player:GetAttribute("Money") or 0
-		notify(player, string.format("%s이(가) %s 부족해요", Config.CURRENCY_NAME, Util.formatNumber(def.price - money)), "fail")
+		notify(player, string.format("%s이(가) %s 부족해요", Config.CURRENCY_NAME, Util.formatNumber(price - money)), "fail")
 		return
 	end
 	if not FurnitureService.giveNew(player, def) then
-		DataService.addMoney(player, def.price) -- 환불
+		DataService.addMoney(player, price) -- 환불
 		return
 	end
-	local xp = Config.purchaseXp(def.price)
+	local xp = Config.purchaseXp(def.price) -- 경험치는 원래 가격 기준
 	local levels = DataService.addXp(player, xp)
-	notify(player, string.format("%s 구매! (+%d XP) 집까지 들고 가서 G키로 내려놓으세요", def.name, xp), "success")
+	notify(player, string.format("%s%s 구매! (+%d XP) 집까지 들고 가서 G키로 내려놓으세요", if onSale then "🔥 할인 " else "", def.name, xp), "success")
 	if levels > 0 then
 		notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
 	end
@@ -177,8 +177,11 @@ local function buildMart(mart: MapLayout.Mart)
 	model.Parent = Workspace
 end
 
-local function onBuyRequest(player: Player, slotIndex: any)
-	if type(slotIndex) ~= "number" or slotIndex % 1 ~= 0 or slotIndex < 1 or slotIndex > #Conveyor.SLOTS then
+local function onBuyRequest(player: Player, slotIndex: any, itemId: any)
+	if type(slotIndex) ~= "number" or slotIndex % 1 ~= 0 or slotIndex < 1 or slotIndex > Conveyor.SLOT_COUNT then
+		return
+	end
+	if type(itemId) ~= "string" then
 		return
 	end
 	local now = os.clock()
@@ -187,7 +190,17 @@ local function onBuyRequest(player: Player, slotIndex: any)
 	end
 	lastBuy[player] = now
 
-	local def = FurnitureCatalog.get(Conveyor.SLOTS[slotIndex])
+	-- 지금(또는 방금 전 교체 직전) 그 칸에 그 가구가 있었는지
+	local serverNow = Workspace:GetServerTimeNow()
+	local checkTime = serverNow
+	if Conveyor.itemAt(slotIndex, serverNow) ~= itemId then
+		checkTime = serverNow - 2
+		if Conveyor.itemAt(slotIndex, checkTime) ~= itemId then
+			notify(player, "앗, 방금 다른 가구로 바뀌었어요!", "fail")
+			return
+		end
+	end
+	local def = FurnitureCatalog.get(itemId)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not def or not root then
@@ -195,14 +208,14 @@ local function onBuyRequest(player: Player, slotIndex: any)
 	end
 
 	-- 지금 그 칸이 플레이어 근처에 있는지 (서버 시간으로 다시 계산)
-	local slotPos = Conveyor.slotCFrame(slotIndex, Workspace:GetServerTimeNow()).Position
+	local slotPos = Conveyor.slotCFrame(slotIndex, serverNow).Position
 	local flat = (slotPos - root.Position) * Vector3.new(1, 0, 1)
 	if flat.Magnitude > Conveyor.BUY_DISTANCE then
 		notify(player, "너무 멀어요! 가구가 지나갈 때 가까이서 사세요", "fail")
 		return
 	end
 
-	buy(player, def)
+	buy(player, def, Conveyor.priceAt(slotIndex, checkTime), Conveyor.isSale(slotIndex, checkTime))
 end
 
 function MarketService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), buyRemote: RemoteEvent)

@@ -6,6 +6,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 
@@ -158,7 +159,16 @@ function Shop.start()
 		return button
 	end
 
-	local function notReady()
+	-- 상품 ID 를 아직 안 넣었을 때: Studio 에서는 테스트로 바로 지급, 실제 서버에서는 "준비 중"
+	local function notReady(key: string)
+		if RunService:IsStudio() then
+			status.Text = "(Studio 테스트) 무료로 바로 지급했어요"
+			local remote = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("StudioTestProduct")
+			if remote then
+				(remote :: RemoteEvent):FireServer(key)
+			end
+			return
+		end
 		status.Text = "아직 준비 중인 상품이에요 (상품 ID 미설정)"
 	end
 
@@ -169,7 +179,7 @@ function Shop.start()
 				return
 			end
 			if pass.id == 0 then
-				notReady()
+				notReady(pass.key)
 				return
 			end
 			status.Text = ""
@@ -181,7 +191,7 @@ function Shop.start()
 	for _, product in ipairs(Monetization.PRODUCTS) do
 		row(product.name, product.description, product.robux, function()
 			if product.id == 0 then
-				notReady()
+				notReady(product.key)
 				return
 			end
 			status.Text = ""

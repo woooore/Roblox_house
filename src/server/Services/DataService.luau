@@ -12,12 +12,16 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
+local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
 
 export type PlayerData = {
 	Money: number,
 	Level: number,
 	Xp: number,
 	HouseStage: number,
+	HouseVersion: number, -- 집 단계 체계 버전 (옛 데이터 변환용)
+	LastDailyDay: number, -- 마지막으로 출석 보상 받은 날 (UTC 기준 일 번호)
+	DailyStreak: number, -- 연속 출석 일수
 	Furniture: { any },
 	XpBoostUntil: number, -- 경험치 부스트 끝나는 시각 (os.time)
 	ProcessedReceipts: { string }, -- 이미 지급한 결제 영수증 (중복 지급 방지)
@@ -40,6 +44,9 @@ local function defaultData(): PlayerData
 		Level = 1,
 		Xp = 0,
 		HouseStage = 0,
+		HouseVersion = HouseStages.DATA_VERSION,
+		LastDailyDay = 0,
+		DailyStreak = 0,
 		Furniture = {},
 		XpBoostUntil = 0,
 		ProcessedReceipts = {},
@@ -62,6 +69,22 @@ local function syncAttributes(player: Player, data: PlayerData)
 	player:SetAttribute("Level", data.Level)
 	player:SetAttribute("Xp", data.Xp)
 	player:SetAttribute("XpBoostUntil", data.XpBoostUntil)
+
+	-- 플레이어 목록(오른쪽 위 탭)에 레벨·코인 표시
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		local levelValue = Instance.new("IntValue")
+		levelValue.Name = "레벨"
+		levelValue.Parent = stats
+		local moneyValue = Instance.new("IntValue")
+		moneyValue.Name = "코인"
+		moneyValue.Parent = stats
+		stats.Parent = player
+	end
+	(stats :: any)["레벨"].Value = data.Level
+	(stats :: any)["코인"].Value = math.min(data.Money, 2 ^ 31 - 1)
 end
 
 local function withRetries<T>(fn: () -> T, tries: number): (boolean, T | string)
@@ -133,6 +156,11 @@ function DataService.load(player: Player)
 				for key, value in pairs(result) do
 					(data :: any)[key] = value
 				end
+				-- 옛날(5단계 시절) 집 단계 → 지금 10단계 체계로 변환
+				if (result.HouseVersion or 1) < HouseStages.DATA_VERSION then
+					data.HouseStage = HouseStages.LEGACY_MAP[result.HouseStage or 0] or 0
+					data.HouseVersion = HouseStages.DATA_VERSION
+				end
 			end
 		else
 			warn("[DataService] 불러오기 실패, 이번 접속은 저장하지 않음:", player.Name, result)
@@ -202,6 +230,29 @@ function DataService.trySpend(player: Player, amount: number): boolean
 	data.Money -= amount
 	syncAttributes(player, data)
 	return true
+end
+
+-- 출석 보상: 하루 한 번. 연속으로 오면 보상이 커짐 (7일까지)
+-- 반환: 받은 코인, 연속 일수 (오늘 이미 받았으면 0, 연속 일수)
+function DataService.claimDaily(player: Player): (number, number)
+	local data = DataService.get(player)
+	if not data then
+		return 0, 0
+	end
+	local today = math.floor(os.time() / 86400)
+	if data.LastDailyDay == today then
+		return 0, data.DailyStreak
+	end
+	if data.LastDailyDay == today - 1 then
+		data.DailyStreak = math.min((data.DailyStreak or 0) + 1, 7)
+	else
+		data.DailyStreak = 1
+	end
+	data.LastDailyDay = today
+	local reward = Config.DAILY_REWARD_BASE * data.DailyStreak + Config.DAILY_REWARD_PER_LEVEL * data.Level
+	data.Money += reward
+	syncAttributes(player, data)
+	return reward, data.DailyStreak
 end
 
 -- 경험치 2배 부스트 시간 추가 (남은 시간에 누적)

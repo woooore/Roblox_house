@@ -1,8 +1,8 @@
 --[[
 	HouseService: 집 단계(HouseStage)에 맞춰 건물을 짓고, 표지판에서 확장을 판매.
 
-	- 0단계: 공터 + 개집
-	- 1단계~: 벽 + 지붕 + 앞쪽(마트 방향)에 문 구멍
+	- 벽 + 창문 + 지붕 + 앞쪽(도로 방향)에 문 구멍, 안쪽은 칸막이벽으로 방 나누기 (HouseRooms)
+	- 2·3층은 계단으로 올라감
 	- 집 앞 표지판에서 E키 꾹 → 다음 단계로 확장 (집주인만 보임)
 	- 단계·가격·경비 종류는 src/shared/HouseStages.luau
 	- 집 꾸미기(스킨): 벽·지붕·바닥 색 + 벽 스티커 (src/shared/HouseSkins.luau)
@@ -15,16 +15,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
+local HouseRooms = require(ReplicatedStorage.Shared.HouseRooms)
 local HouseSkins = require(ReplicatedStorage.Shared.HouseSkins)
 local DataService = require(script.Parent.DataService)
+local FurnitureService = require(script.Parent.FurnitureService)
 local PlotService = require(script.Parent.PlotService)
 
 local HouseService = {}
 
 local WALL_THICKNESS = 1
-local STAIR_WIDTH = 5
-local STAIR_RISE = 1 -- 계단 한 칸 높이
-local STAIR_RUN = 1.4 -- 계단 한 칸 깊이
+local STAIR_WIDTH = HouseRooms.STAIR_WIDTH
+local STAIR_RISE = HouseRooms.STAIR_RISE
+local STAIR_RUN = HouseRooms.STAIR_RUN
 
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
 local applyLook: (folder: Instance, plot: PlotService.Plot) -> ()
@@ -223,23 +225,25 @@ local function roof(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage,
 	end
 end
 
--- 2층 바닥 + 계단 (왼쪽 벽을 따라 앞에서 뒤로 올라감)
-local function upperFloor(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage, w: number, d: number)
+-- floor층 바닥 + 아래층에서 올라오는 계단 (벽을 따라 앞에서 뒤로 올라감. 층마다 왼쪽/오른쪽 번갈아)
+local function upperFloor(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage, w: number, d: number, floor: number)
 	local t = WALL_THICKNESS
-	local h = stage.floorHeight
+	local fh = stage.floorHeight
+	local base = (floor - 2) * fh -- 계단이 시작되는 층의 바닥 높이
+	local top = base + fh -- 이 층 바닥 높이
 	local slab = HouseStages.SLAB
-	local steps = math.ceil(h / STAIR_RISE)
+	local steps = math.ceil(fh / STAIR_RISE)
 	local runLength = steps * STAIR_RUN
-	local stairX = -w / 2 + t / 2 + STAIR_WIDTH / 2
-	local backZ = d / 2 - t / 2
-	local stairStartZ = backZ - runLength -- 계단 시작(낮은 쪽)
+	local side = HouseRooms.stairSide(floor - 1)
+	local stairX = side * (w / 2 - t / 2 - STAIR_WIDTH / 2)
+	local stairStartZ = HouseRooms.stairStart(stage) -- 계단 시작(낮은 쪽)
 
 	for i = 1, steps do
-		local stepTop = math.min(i * STAIR_RISE, h)
+		local stepTop = math.min(i * STAIR_RISE, fh)
 		makePart({
 			Name = "Stairs",
 			Size = Vector3.new(STAIR_WIDTH, stepTop, STAIR_RUN),
-			CFrame = houseCf * CFrame.new(stairX, stepTop / 2, stairStartZ + (i - 0.5) * STAIR_RUN),
+			CFrame = houseCf * CFrame.new(stairX, base + stepTop / 2, stairStartZ + (i - 0.5) * STAIR_RUN),
 			Color = stage.trimColor,
 			Material = Enum.Material.WoodPlanks,
 			Parent = parent,
@@ -247,34 +251,125 @@ local function upperFloor(parent: Instance, houseCf: CFrame, stage: HouseStages.
 	end
 
 	-- 바닥판: 계단 옆 큰 판 + 계단 앞쪽 작은 판 (계단 위는 뚫림)
-	local mainWidth = w - t - STAIR_WIDTH
-	local mainX = -w / 2 + t / 2 + STAIR_WIDTH + mainWidth / 2
-	makePart({
-		Name = "UpperFloor",
-		Size = Vector3.new(mainWidth, slab, d - t),
-		CFrame = houseCf * CFrame.new(mainX, h - slab / 2, 0),
-		Color = Color3.fromRGB(190, 155, 110),
-		Material = Enum.Material.WoodPlanks,
-		Parent = parent,
-	})
-	local frontLength = (stairStartZ - 2) - (-d / 2 + t / 2)
-	if frontLength > 0.5 then
+	local function floorPlate(size: Vector3, offset: Vector3)
 		makePart({
 			Name = "UpperFloor",
-			Size = Vector3.new(STAIR_WIDTH, slab, frontLength),
-			CFrame = houseCf * CFrame.new(stairX, h - slab / 2, -d / 2 + t / 2 + frontLength / 2),
+			Size = size,
+			CFrame = houseCf * CFrame.new(offset),
 			Color = Color3.fromRGB(190, 155, 110),
 			Material = Enum.Material.WoodPlanks,
 			Parent = parent,
 		})
 	end
-	-- 계단 구멍 난간
-	trim(parent, houseCf, stage, Vector3.new(0.3, 3, runLength + 2), Vector3.new(stairX + STAIR_WIDTH / 2, h + 1.5, stairStartZ + runLength / 2 - 1))
-	-- 2층 바깥 띠 (벽 바깥에만 두름. 안쪽을 덮으면 2층 바닥을 가려버림)
-	trim(parent, houseCf, stage, Vector3.new(w + 1.6, 0.8, 0.3), Vector3.new(0, h, -d / 2 - 0.65))
-	trim(parent, houseCf, stage, Vector3.new(w + 1.6, 0.8, 0.3), Vector3.new(0, h, d / 2 + 0.65))
-	trim(parent, houseCf, stage, Vector3.new(0.3, 0.8, d + 1.6), Vector3.new(-w / 2 - 0.65, h, 0))
-	trim(parent, houseCf, stage, Vector3.new(0.3, 0.8, d + 1.6), Vector3.new(w / 2 + 0.65, h, 0))
+	floorPlate(Vector3.new(w - t - STAIR_WIDTH, slab, d - t), Vector3.new(-side * STAIR_WIDTH / 2, top - slab / 2, 0))
+	local frontLength = (stairStartZ - 2) - (-d / 2 + t / 2)
+	if frontLength > 0.5 then
+		floorPlate(Vector3.new(STAIR_WIDTH, slab, frontLength), Vector3.new(stairX, top - slab / 2, -d / 2 + t / 2 + frontLength / 2))
+	end
+	-- 계단 구멍 난간 (다 올라온 뒤쪽 4칸은 비워서 나가는 길)
+	trim(parent, houseCf, stage, Vector3.new(0.3, 3, runLength - 2), Vector3.new(stairX - side * STAIR_WIDTH / 2, top + 1.5, stairStartZ + runLength / 2 - 3))
+	-- 바깥 띠 (벽 바깥에만 두름. 안쪽을 덮으면 위층 바닥을 가려버림)
+	trim(parent, houseCf, stage, Vector3.new(w + 1.6, 0.8, 0.3), Vector3.new(0, top, -d / 2 - 0.65))
+	trim(parent, houseCf, stage, Vector3.new(w + 1.6, 0.8, 0.3), Vector3.new(0, top, d / 2 + 0.65))
+	trim(parent, houseCf, stage, Vector3.new(0.3, 0.8, d + 1.6), Vector3.new(-w / 2 - 0.65, top, 0))
+	trim(parent, houseCf, stage, Vector3.new(0.3, 0.8, d + 1.6), Vector3.new(w / 2 + 0.65, top, 0))
+end
+
+-- 방을 나누는 칸막이벽 (통로만 뚫려 있고 문짝은 없음)
+local function innerWalls(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage, floor: number)
+	local base = (floor - 1) * stage.floorHeight
+	local height = stage.floorHeight - (if floor < stage.floors then HouseStages.SLAB else 0)
+	local doorHeight = math.min(9, height - 1)
+	local color = stage.wallColor:Lerp(Color3.new(1, 1, 1), 0.35)
+
+	for _, w in ipairs(HouseRooms.walls(stage, floor)) do
+		local function piece(from: number, to: number, y0: number, y1: number)
+			if to - from < 0.05 then
+				return
+			end
+			local along, y = (from + to) / 2, base + (y0 + y1) / 2
+			makePart({
+				Name = "Wall", -- 바깥벽처럼 색·스티커를 쓸 수 있음
+				Size = if w.axis == "x"
+					then Vector3.new(HouseRooms.THICKNESS, y1 - y0, to - from)
+					else Vector3.new(to - from, y1 - y0, HouseRooms.THICKNESS),
+				CFrame = houseCf * (if w.axis == "x" then CFrame.new(w.at, y, along) else CFrame.new(along, y, w.at)),
+				Color = color,
+				Material = Enum.Material.SmoothPlastic,
+				Parent = parent,
+			})
+		end
+		local doors = table.clone(w.doors)
+		table.sort(doors, function(a, b)
+			return a.center < b.center
+		end)
+		local cursor = w.from
+		for _, door in ipairs(doors) do
+			local a, b = door.center - door.width / 2, door.center + door.width / 2
+			piece(cursor, a, 0, height)
+			piece(a, b, doorHeight, height) -- 통로 위
+			cursor = b
+		end
+		piece(cursor, w.to, 0, height)
+	end
+end
+
+-- 바깥벽 한 면을 안쪽 벽·현관문·계단에 안 걸리게 나눠서, 칸(방)마다 창문을 냄
+local function addWindows(list: { Opening }, half: number, blocked: { { number } }, winW: number, yb: number, hh: number)
+	table.sort(blocked, function(a, b)
+		return a[1] < b[1]
+	end)
+	local function fill(from: number, to: number)
+		local count = if to - from >= 20 then 2 else 1
+		local part = (to - from) / count
+		local width = math.min(winW, part - 1.4)
+		if width < 1.4 then
+			return
+		end
+		for k = 1, count do
+			table.insert(list, { u = from + (k - 0.5) * part, yb = yb, w = width, h = hh, glass = true })
+		end
+	end
+	local cursor = -half
+	for _, range in ipairs(blocked) do
+		if range[1] > cursor then
+			fill(cursor, range[1])
+		end
+		cursor = math.max(cursor, range[2])
+	end
+	if half > cursor then
+		fill(cursor, half)
+	end
+end
+
+-- 지붕 네 귀퉁이의 뾰족탑 (성·궁전). 지붕 위에만 있어서 집 안 공간은 안 줄어듦
+local function towers(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage, w: number, d: number, top: number)
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			local base = houseCf * CFrame.new(sx * (w / 2 - 1), top + 0.4, sz * (d / 2 - 1))
+			makePart({
+				Name = "Tower",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(8, 6, 6),
+				CFrame = base * CFrame.new(0, 4, 0) * upright,
+				Color = stage.wallColor,
+				Material = stage.wallMaterial,
+				Parent = parent,
+			})
+			for i, width in ipairs({ 7, 5.4, 3.8, 2.2, 0.9 }) do
+				makePart({
+					Name = "Roof",
+					Shape = Enum.PartType.Cylinder,
+					Size = Vector3.new(1.2, width, width),
+					CFrame = base * CFrame.new(0, 7.4 + i * 1.2, 0) * upright,
+					Color = stage.roofColor,
+					CanCollide = false,
+					Parent = parent,
+				})
+			end
+		end
+	end
 end
 
 local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumber: number)
@@ -309,29 +404,35 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 	local back: { Opening } = {}
 	local left: { Opening } = {}
 	local right: { Opening } = {}
-	local sideWidth = (w - DOOR_WIDTH) / 2
+	local ix, iz = w / 2 - t / 2, d / 2 - t / 2
 	for floor = 1, stage.floors do
 		local yb = (floor - 1) * fh + winBottom
 		local hh = math.min(winH, fh - winBottom - 1)
-		if floor == 1 then
-			if sideWidth >= 4 then
-				local fw = math.min(winW, sideWidth - 2)
-				local fu = DOOR_WIDTH / 2 + sideWidth / 2
-				table.insert(front, { u = -fu, yb = yb, w = fw, h = hh, glass = true })
-				table.insert(front, { u = fu, yb = yb, w = fw, h = hh, glass = true })
+		-- 창문이 안쪽 벽에 걸리지 않게, 안쪽 벽이 닿는 자리를 모음
+		local bf: { { number } }, bb: { { number } }, bl: { { number } }, br: { { number } } = {}, {}, {}, {}
+		for _, inner in ipairs(HouseRooms.walls(stage, floor)) do
+			local limit = if inner.axis == "x" then iz else ix
+			local range = { inner.at - 0.3, inner.at + 0.3 }
+			if inner.from <= -limit + 0.05 then
+				table.insert(if inner.axis == "x" then bf else bl, range)
 			end
-		else
-			table.insert(front, { u = -w / 4, yb = yb, w = winW, h = hh, glass = true })
-			table.insert(front, { u = w / 4, yb = yb, w = winW, h = hh, glass = true })
+			if inner.to >= limit - 0.05 then
+				table.insert(if inner.axis == "x" then bb else br, range)
+			end
 		end
-		table.insert(back, { u = -w / 4, yb = yb, w = math.min(winW, w / 2 - 2), h = hh, glass = true })
-		table.insert(back, { u = w / 4, yb = yb, w = math.min(winW, w / 2 - 2), h = hh, glass = true })
-		local sideUs = if d >= 20 then { -d / 4, d / 4 } else { 0 }
-		for _, u in ipairs(sideUs) do
-			local sw = math.min(winW, (if d >= 20 then d / 2 else d) - 3)
-			table.insert(left, { u = u, yb = yb, w = sw, h = hh, glass = true })
-			table.insert(right, { u = u, yb = yb, w = sw, h = hh, glass = true })
+		if floor == 1 then
+			table.insert(bf, { -DOOR_WIDTH / 2 - 0.6, DOOR_WIDTH / 2 + 0.6 })
 		end
+		if floor < stage.floors then
+			-- 올라가는 계단에 가려지는 자리
+			local side = HouseRooms.stairSide(floor)
+			table.insert(if side < 0 then bl else br, { HouseRooms.stairStart(stage), iz })
+			table.insert(bb, if side < 0 then { -ix, -ix + STAIR_WIDTH } else { ix - STAIR_WIDTH, ix })
+		end
+		addWindows(front, ix, bf, winW, yb, hh)
+		addWindows(back, ix, bb, winW, yb, hh)
+		addWindows(left, iz, bl, winW, yb, hh)
+		addWindows(right, iz, br, winW, yb, hh)
 	end
 	openWall(parent, houseCf, stage, "front", w, d, h, front)
 	openWall(parent, houseCf, stage, "back", w, d, h, back)
@@ -348,20 +449,28 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 		end
 	end
 
-	-- 2층
-	if stage.floors >= 2 then
-		upperFloor(parent, houseCf, stage, w, d)
+	-- 위층 바닥·계단 + 방 나누기
+	for floor = 1, stage.floors do
+		if floor >= 2 then
+			upperFloor(parent, houseCf, stage, w, d, floor)
+		end
+		innerWalls(parent, houseCf, stage, floor)
 	end
 
 	-- 지붕
 	roof(parent, houseCf, stage, w, d, h)
+	if HouseStages.hasExtra(stage, "towers") then
+		towers(parent, houseCf, stage, w, d, h)
+	end
 
 	-- 굴뚝
 	if HouseStages.hasExtra(stage, "chimney") then
+		-- 집이 클수록 지붕도 높아서, 굴뚝이 지붕 위로 나오게 높이를 맞춤
+		local chimneyHeight = math.max(7, d * 0.15 + 4)
 		makePart({
 			Name = "Chimney",
-			Size = Vector3.new(2.5, 7, 2.5),
-			CFrame = houseCf * CFrame.new(w / 2 - 4, h + 3.5, d / 4),
+			Size = Vector3.new(2.5, chimneyHeight, 2.5),
+			CFrame = houseCf * CFrame.new(w / 2 - 6, h + chimneyHeight / 2, d / 4),
 			Color = Color3.fromRGB(150, 70, 55),
 			Material = Enum.Material.Brick,
 			Parent = parent,
@@ -505,7 +614,7 @@ applyLook = function(folder: Instance, plot: PlotService.Plot)
 	local floorOption = HouseSkins.findOption("floor", look.floor or "")
 	for _, part in ipairs(folder:GetChildren()) do
 		if part:IsA("BasePart") then
-			if part.Name == "Wall" then
+			if part.Name == "Wall" or part.Name == "Tower" then
 				paint(part, wallOption)
 			elseif part.Name == "Roof" then
 				paint(part, roofOption)
@@ -530,7 +639,7 @@ local function updateSign(plot: PlotService.Plot)
 	local stage = HouseStages.get(stageNumber)
 	local label = plot.model:FindFirstChild("OwnerLabel", true) :: TextLabel?
 	if label and plot.owner then
-		label.Text = string.format("%s의 %s", plot.owner.DisplayName, stage.name)
+		label.Text = string.format("%s의 %s\n(%d단계)", plot.owner.DisplayName, stage.name, stageNumber + 1)
 	end
 
 	local sign = plot.model:FindFirstChild("Sign")
@@ -541,7 +650,7 @@ local function updateSign(plot: PlotService.Plot)
 			plot.model:SetAttribute("MaxStage", true)
 		else
 			local nextStage = HouseStages.get(stageNumber + 1)
-			prompt.ObjectText = string.format("→ %s · %s %s", nextStage.name, Util.formatNumber(nextStage.price), Config.CURRENCY_NAME)
+			prompt.ObjectText = string.format("→ %d단계 %s · %s %s", stageNumber + 2, nextStage.name, Util.formatNumber(nextStage.price), Config.CURRENCY_NAME)
 			plot.model:SetAttribute("MaxStage", nil)
 		end
 	end
@@ -627,10 +736,11 @@ local function upgrade(player: Player, plot: PlotService.Plot)
 		look.stickers = {} -- 벽 위치가 바뀌어서 스티커는 떼어냄
 	end
 	HouseService.build(plot)
+	FurnitureService.refitFloors(plot, HouseStages.get(current).floorHeight, nextStage.floorHeight)
 	if hadStickers then
 		notify(player, "집이 커져서 스티커가 떼어졌어요. 🎨 꾸미기에서 다시 붙여주세요", "info")
 	end
-	local xp = Config.upgradeXp(nextStage.price)
+	local xp = HouseStages.upgradeXp(nextNumber)
 	local levels = DataService.addXp(player, xp)
 	notify(player, string.format("🏠 %s(으)로 확장했어요! (+%s XP)", nextStage.name, Util.formatNumber(xp)), "level")
 	if levels > 0 then

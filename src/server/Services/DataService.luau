@@ -162,13 +162,13 @@ function DataService.load(player: Player)
 				for key, value in pairs(result) do
 					(data :: any)[key] = value
 				end
-				-- 옛날(5단계 시절) 집 단계 → 지금 10단계 체계로 변환
+				-- 옛날(5단계 시절) 집 단계 → 지금 단계 체계로 변환
 				local version = result.HouseVersion or 1
 				if version < 2 then
 					data.HouseStage = HouseStages.LEGACY_MAP[result.HouseStage or 0] or 0
 				end
-				if version < 3 and type(data.HouseLook) == "table" then
-					-- 집이 집터 뒤쪽으로 옮겨져서 예전 스티커 자리가 안 맞음 → 스티커만 초기화
+				if version < 4 and type(data.HouseLook) == "table" then
+					-- 집 위치·크기가 바뀌어서 예전 스티커 자리가 안 맞음 → 스티커만 초기화
 					data.HouseLook.stickers = {}
 				end
 				data.HouseVersion = HouseStages.DATA_VERSION

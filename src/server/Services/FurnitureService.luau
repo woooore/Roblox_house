@@ -605,6 +605,23 @@ function FurnitureService.loadPlot(player: Player, plot: PlotService.Plot)
 	syncPlot(plot)
 end
 
+-- 집을 확장해서 층 높이가 달라지면, 위층 가구를 새 바닥 높이로 옮김 (안 그러면 바닥에 묻히거나 떠 있음)
+function FurnitureService.refitFloors(plot: PlotService.Plot, oldHeight: number, newHeight: number)
+	if oldHeight ~= newHeight then
+		for _, item in pairs(items) do
+			if item.state == "placed" and item.plot == plot then
+				local localCf = plot.cframe:ToObjectSpace(item.model:GetPivot())
+				local bottom = localCf.Y - FurnitureBuilder.groundOffset(item.def)
+				local floorIndex = math.floor(bottom / oldHeight + 0.5)
+				if floorIndex >= 1 then
+					item.model:PivotTo(plot.cframe * (localCf + Vector3.new(0, floorIndex * (newHeight - oldHeight), 0)))
+				end
+			end
+		end
+	end
+	syncPlot(plot)
+end
+
 -- 집터의 가구를 전부 치움 (퇴장 시)
 function FurnitureService.clearPlot(plot: PlotService.Plot)
 	for _, item in pairs(items) do

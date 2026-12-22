@@ -3,11 +3,12 @@
 
 	찾는 법 (게임 안에서는 안 알려줌):
 	1. 마을 북서쪽 끝, 나무에 둘러싸인 돌판 위에 작은 오리가 있음 (MapLayout.SECRET)
-	2. 낮에는 "Zzz..." 자고 있음. 밤(19시~6시)이 되면 눈이 빛남
+	2. 낮에는 그냥 장식 석상처럼 아무 반응이 없음. 밤(19시~6시)이 되면 눈만 빛남 (유일한 단서)
 	3. 밤에 돌판 위에서 점프 5번 → 한 번 뛸 때마다 "꽥!"
 	4. 오리가 거대해지면서 동전이 터지고, 계정당 딱 한 번 Config.EGG_REWARD 코인
 
 	- 점프는 서버가 캐릭터 높이로 셈 (클라이언트가 속일 수 있는 신호는 안 씀)
+	- "선물을 준다"는 느낌이 나면 안 됨! 안내·힌트·서버 알림 없이, 플레이어가 스스로 알아낸 것처럼
 	- 이미 받은 사람도 연출은 다시 볼 수 있음 (영상 찍기용). 코인은 안 줌
 ]]
 
@@ -115,8 +116,8 @@ local function buildDuck()
 
 	sound = Instance.new("Sound")
 	sound.SoundId = "rbxasset://sounds/electronicpingshort.wav" -- 로블록스 기본 내장음 (따로 업로드 필요 없음)
-	sound.Volume = 1
-	sound.RollOffMaxDistance = 120
+	sound.Volume = 0.35
+	sound.RollOffMaxDistance = 70
 	sound.Parent = body
 
 	duck.Parent = folder
@@ -128,7 +129,7 @@ local function setAwake(awake: boolean)
 		eye.Material = if awake then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	end
 	if not busy then
-		bubble.Text = if awake then "..." else "Zzz..."
+		bubble.Text = "" -- 말풍선으로 힌트를 주지 않음
 	end
 end
 
@@ -139,7 +140,13 @@ end
 
 -- 오리가 살짝 폴짝 + 꽥
 local function hop(count: number)
-	bubble.Text = string.rep("꽥", count) .. "!"
+	local quack = string.rep("꽥", count) .. "!"
+	bubble.Text = quack
+	task.delay(1.2, function()
+		if bubble.Text == quack and not busy then
+			bubble.Text = ""
+		end
+	end)
 	ping(0.8 + count * 0.2)
 	burst:Emit(count * 4)
 	task.spawn(function()
@@ -174,15 +181,10 @@ local function reward(player: Player)
 	if DataService.markOnce(player, FLAG) then
 		DataService.addMoney(player, Config.EGG_REWARD)
 		task.spawn(DataService.save, player) -- 한 번뿐이라 바로 저장
-		notify(player, string.format("🦆 비밀 발견! 황금 오리가 %s %s을(를) 줬어요!", Util.formatNumber(Config.EGG_REWARD), Config.CURRENCY_NAME), "level")
-		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player then
-				notify(other, string.format("🦆 %s님이 마을의 비밀을 발견했어요...!", player.DisplayName), "level")
-			end
-		end
-	else
-		notify(player, "🦆 꽥! (선물은 계정당 한 번만 받을 수 있어요)", "info")
+		-- 상을 주는 말투 대신, 우연히 알아낸 사람의 혼잣말처럼
+		notify(player, string.format("...어? 석상 안에 숨겨져 있던 %s %s이(가) 쏟아졌다?!", Util.formatNumber(Config.EGG_REWARD), Config.CURRENCY_NAME), "info")
 	end
+	-- 이미 받은 사람에게는 아무 말도 안 함
 end
 
 local function finale(player: Player)
@@ -243,7 +245,6 @@ local function checkPlayer(player: Player, night: boolean)
 	end
 	if visit.count > 0 and os.clock() - visit.lastJump > JUMP_TIMEOUT then
 		visit.count = 0
-		bubble.Text = "..."
 	end
 
 	local height = y - visit.baseY

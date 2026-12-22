@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -85,18 +86,7 @@ function Hud.start()
 	xpBack.Parent = stats
 	corner(xpBack, 4)
 
-	-- 침입 중 쌓이는 (아직 확정 안 된) 경험치: 연한 노란색으로 미리 보여줌
-	local xpPending = Instance.new("Frame")
-	xpPending.Name = "Pending"
-	xpPending.Size = UDim2.fromScale(0, 1)
-	xpPending.BackgroundColor3 = Color3.fromRGB(255, 214, 102)
-	xpPending.BackgroundTransparency = 0.3
-	xpPending.BorderSizePixel = 0
-	xpPending.Parent = xpBack
-	corner(xpPending, 4)
-
 	local xpFill = Instance.new("Frame")
-	xpFill.ZIndex = 2
 	xpFill.Size = UDim2.fromScale(0, 1)
 	xpFill.BackgroundColor3 = Color3.fromRGB(129, 212, 250)
 	xpFill.BorderSizePixel = 0
@@ -213,51 +203,86 @@ function Hud.start()
 	layout.Parent = toasts
 
 	-- 값 갱신
-	-- 침입 중에는 쌓이는 경험치(대기)까지 합쳐서 "예상 레벨"을 실시간으로 보여줌.
-	-- 바가 꽉 차면 레벨이 오르고 다음 레벨 바가 다시 차오름. 나가면 확정, 잡히면 원래대로.
 	local showToast: (message: string, kind: string) -> ()
-	local lastProjectedLevel = 0
 	local function refreshStats()
-		local money = player:GetAttribute("Money") or 0
-		local level = player:GetAttribute("Level") or 1
-		local xp = player:GetAttribute("Xp") or 0
-		local pendingRaw = player:GetAttribute("PendingXp") or 0
-		-- 나갈 때 게임패스/부스트 배수가 적용되니까 미리 반영
-		local pendingXp = math.floor(pendingRaw * Monetization.xpMultiplier(player, Workspace:GetServerTimeNow()))
-
-		local projectedLevel = level
-		local remaining = xp + pendingXp
-		while remaining >= Config.xpToNext(projectedLevel) do
-			remaining -= Config.xpToNext(projectedLevel)
-			projectedLevel += 1
-		end
-		local need = Config.xpToNext(projectedLevel)
-
 		moneyLabel.Text = if player:GetAttribute("UnlimitedMoney")
 			then "💰 무제한 (테스트)"
-			else string.format("💰 %s %s", Util.formatNumber(money), Config.CURRENCY_NAME)
-
-		if projectedLevel > level then
-			-- 대기 경험치로 레벨이 오른 상태: 바 전체가 노란색(미확정)
-			levelLabel.Text = string.format("Lv.%d ⬆   (%d / %d XP  나가면 확정)", projectedLevel, remaining, need)
-			xpFill.Size = UDim2.fromScale(0, 1)
-			xpPending.Size = UDim2.fromScale(math.clamp(remaining / need, 0, 1), 1)
-		else
-			if pendingXp > 0 then
-				levelLabel.Text = string.format("Lv.%d   (%d / %d XP  +%d 대기)", level, xp, need, pendingXp)
-			else
-				levelLabel.Text = string.format("Lv.%d   (%d / %d XP)", level, xp, need)
-			end
-			xpFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
-			xpPending.Size = UDim2.fromScale(math.clamp(remaining / need, 0, 1), 1)
-		end
-
-		-- 침입 중 예상 레벨이 오르면 알림
-		if pendingXp > 0 and projectedLevel > lastProjectedLevel and lastProjectedLevel > 0 and showToast then
-			showToast(string.format("⬆ Lv.%d 달성! (집에서 나가면 확정)", projectedLevel), "level")
-		end
-		lastProjectedLevel = projectedLevel
+			else string.format("💰 %s %s", Util.formatNumber(player:GetAttribute("Money") or 0), Config.CURRENCY_NAME)
 	end
+
+	-- 경험치 바: 매 프레임 "보여주는 값"이 실제 값을 부드럽게 따라감.
+	-- - 침입 중 쌓이는 경험치도 바로 합쳐서 실시간으로 차오름 (잡히면 그만큼 도로 줄어듦)
+	-- - 한 번에 여러 레벨이 올라도 바를 끝까지 채우고 → 다음 레벨로, 한 레벨씩 넘어감
+	local BLUE, GOLD = Color3.fromRGB(129, 212, 250), Color3.fromRGB(255, 214, 102)
+	local shownLevel: number? = nil -- 화면에 보이는 레벨 (nil = 데이터 불러오기 전)
+	local shownXp = 0
+	local flash = 0 -- 레벨이 오른 순간 반짝 (1 → 0)
+	local behindTime = 0
+
+	-- 실제 값 (확정된 경험치 + 침입 중 쌓인 경험치)
+	local function targetProgress(): (number, number)
+		local level = player:GetAttribute("Level") or 1
+		-- 나갈 때 게임패스/부스트 배수가 적용되니까 미리 반영
+		local pending = math.floor((player:GetAttribute("PendingXp") or 0) * Monetization.xpMultiplier(player, Workspace:GetServerTimeNow()))
+		local xp = (player:GetAttribute("Xp") or 0) + pending
+		while xp >= Config.xpToNext(level) do
+			xp -= Config.xpToNext(level)
+			level += 1
+		end
+		return level, xp
+	end
+
+	local function stepXpBar(dt: number)
+		if not player:GetAttribute("DataLoaded") then
+			return
+		end
+		local level, xp = targetProgress()
+		local current = shownLevel
+		if not current then
+			current = level -- 처음 접속: 애니메이션 없이 바로
+			shownXp = xp
+		elseif level < current or (level == current and xp < shownXp - 0.5) then
+			-- 줄어듦 (잡혀서 몰수). 값이 바뀌는 순간의 짧은 어긋남은 무시
+			behindTime += dt
+			if behindTime > 0.3 then
+				current = level
+				shownXp = xp
+				behindTime = 0
+			end
+		else
+			behindTime = 0
+			if level > current then
+				-- 남은 레벨이 많을수록 빨리, 마지막엔 천천히. 단위: 초당 채우는 바 개수
+				local need = Config.xpToNext(current)
+				local gap = (level - current) + xp / Config.xpToNext(level) - shownXp / need
+				local barsPerSecond = math.max(math.clamp(gap * 0.6, 1.5, 5), gap / 4)
+				shownXp += need * barsPerSecond * dt
+				if shownXp >= need then
+					-- 한 프레임에 한 레벨만 넘어감 → 레벨 숫자를 건너뛰지 않음
+					current += 1
+					shownXp = 0
+					flash = 1
+					if current == level and showToast then
+						showToast(string.format("⬆ 레벨 업! Lv.%d", level), "level")
+					end
+				end
+			else
+				shownXp += (xp - shownXp) * math.min(1, dt * 4)
+				if math.abs(xp - shownXp) < 0.05 then
+					shownXp = xp
+				end
+			end
+		end
+		shownLevel = current
+
+		local need = Config.xpToNext(current)
+		flash = math.max(0, flash - dt * 3)
+		xpFill.Size = UDim2.fromScale(math.clamp(shownXp / need, 0, 1), 1)
+		xpFill.BackgroundColor3 = BLUE:Lerp(GOLD, flash)
+		levelLabel.TextColor3 = Color3.new(1, 1, 1):Lerp(GOLD, flash)
+		levelLabel.Text = string.format("Lv.%d   (%d / %d XP)", current, math.floor(shownXp + 0.05), need)
+	end
+	RunService.RenderStepped:Connect(stepXpBar)
 
 	local function refreshBanner()
 		local owner = player:GetAttribute("IntrudingOwner")
@@ -374,7 +399,7 @@ function Hud.start()
 		end
 	end)
 
-	for _, name in ipairs({ "Money", "Level", "Xp", "PendingXp", "UnlimitedMoney" }) do
+	for _, name in ipairs({ "Money", "UnlimitedMoney" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)
 	end
 	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp", "Mount", "Level" }) do
@@ -410,7 +435,13 @@ function Hud.start()
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local notifyRemote = remotes:WaitForChild("Notify") :: RemoteEvent
-	notifyRemote.OnClientEvent:Connect(showToast)
+	notifyRemote.OnClientEvent:Connect(function(message: string, kind: string)
+		-- 레벨 업 알림은 경험치 바가 그 레벨까지 다 찼을 때 직접 띄움 (서버 알림은 먼저 와서 생략)
+		if string.find(message, "레벨 업!", 1, true) == 1 then
+			return
+		end
+		showToast(message, kind)
+	end)
 end
 
 return Hud

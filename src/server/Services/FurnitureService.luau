@@ -90,8 +90,7 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?, heavy:
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local factor = 1
 	if def and heavy then
-		local strength = player:GetAttribute("Strength") or Config.BASE_STRENGTH
-		factor = Config.speedFactor(def.weight, strength)
+		factor = Config.speedFactor(def.weight)
 	end
 	if humanoid then
 		local level = player:GetAttribute("Level") or 1
@@ -102,7 +101,6 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?, heavy:
 		humanoid.JumpHeight = Config.BASE_JUMP_HEIGHT * factor
 	end
 	player:SetAttribute("CarryingItem", if def then def.name else nil)
-	player:SetAttribute("CarrySpeed", if def then math.floor(factor * 100 + 0.5) else nil)
 	if not def then
 		player:SetAttribute("CarryingStolen", nil)
 	end
@@ -536,7 +534,7 @@ function FurnitureService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
 
--- 레벨/힘이 바뀌었을 때 이동속도 다시 계산 (들고 있는 가구 무게 포함)
+-- 레벨·물약·탈것이 바뀌었을 때 이동속도 다시 계산 (들고 있는 가구 무게 포함)
 function FurnitureService.refreshSpeed(player: Player)
 	local item = carrying[player]
 	applySpeed(player, if item then item.def else nil, item ~= nil and item.ownerUserId ~= player.UserId)

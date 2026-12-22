@@ -10,6 +10,7 @@
 
 	클라이언트에 보여주는 Attribute:
 	- PendingMoney: 지금까지 쌓인 임시 금액
+	- OwnerHome: 집주인도 지금 같은 집 안에 있는지 (있는 동안 경험치 2배)
 	- IntrudingOwner: 침입 중인 집 주인 이름 (침입 중 아니면 nil)
 ]]
 
@@ -31,6 +32,7 @@ type State = {
 	plot: PlotService.Plot?, -- 침입 중인 집 (아니면 nil)
 	pending: number,
 	pendingXp: number,
+	homeNoticeAt: number, -- "집주인이 있어요" 알림을 마지막으로 띄운 시각
 	cooldowns: { [number]: number }, -- [plotIndex] = 재입장 가능 시각
 }
 
@@ -44,7 +46,7 @@ local notify: (player: Player, message: string, kind: string?) -> () = function(
 local function getState(player: Player): State
 	local state = states[player]
 	if not state then
-		state = { plot = nil, pending = 0, pendingXp = 0, cooldowns = {} }
+		state = { plot = nil, pending = 0, pendingXp = 0, homeNoticeAt = -math.huge, cooldowns = {} }
 		states[player] = state
 	end
 	return state
@@ -68,6 +70,7 @@ local function setIntruding(player: Player, state: State, plot: PlotService.Plot
 	state.pendingXp = 0
 	player:SetAttribute("PendingMoney", 0)
 	player:SetAttribute("PendingXp", 0)
+	player:SetAttribute("OwnerHome", nil)
 	player:SetAttribute("IntrudingOwner", if plot and plot.owner then plot.owner.DisplayName else nil)
 end
 
@@ -174,7 +177,19 @@ local function tickPlayer(player: Player, dt: number)
 	local nightMult = if Config.isNight(Lighting.ClockTime) then Config.NIGHT_INCOME_MULT else 1
 	local mountMult = Mounts.bonusMultiplier(player)
 	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * nightMult * mountMult * dt
-	state.pendingXp += Config.XP_PER_SECOND * mountMult * dt
+	-- 🔥 집주인도 집 안에 같이 있는 동안에는 경험치 2배 (숨어 있어도 적용, 마당은 해당 없음)
+	local ownerPlayer = owner :: Player
+	local ownerRoot = getRoot(ownerPlayer)
+	local homeStage = state.plot.model:GetAttribute("HouseStage") or 0
+	local ownerHome = ownerRoot ~= nil and HouseStages.isInside(homeStage, state.plot.cframe, ownerRoot.Position)
+	local ownerMult = if ownerHome then Config.OWNER_HOME_XP_MULT else 1
+	-- 집주인이 문 앞을 들락날락해도 알림이 도배되지 않게 15초에 한 번만
+	if ownerHome and not player:GetAttribute("OwnerHome") and os.clock() - state.homeNoticeAt > 15 then
+		state.homeNoticeAt = os.clock()
+		notify(player, string.format("🔥 집주인이 집에 있어요! 경험치 %d배 — 들키지 마세요!", Config.OWNER_HOME_XP_MULT), "level")
+	end
+	player:SetAttribute("OwnerHome", if ownerHome then true else nil)
+	state.pendingXp += Config.XP_PER_SECOND * mountMult * ownerMult * dt
 	player:SetAttribute("PendingMoney", math.floor(state.pending))
 	player:SetAttribute("PendingXp", math.floor(state.pendingXp))
 
@@ -182,8 +197,6 @@ local function tickPlayer(player: Player, dt: number)
 	if player:GetAttribute("Hidden") then
 		return
 	end
-	local ownerPlayer = owner :: Player
-	local ownerRoot = getRoot(ownerPlayer)
 	if ownerRoot and (ownerRoot.Position - root.Position).Magnitude <= Config.CATCH_DISTANCE then
 		caught(player, state, ownerPlayer)
 	end

@@ -17,6 +17,7 @@ Config.PLOT_ZONE_HEIGHT = 60 -- 이 높이 안에 있어야 "집 안"으로 판�
 -- 침입
 Config.INCOME_PER_LEVEL = 100 -- 침입 중 초당 수익 = 레벨 × 이 값
 Config.XP_PER_SECOND = 2 -- 침입 중 1초당 쌓이는 경험치 (나가면 확정, 잡히면 집주인에게)
+Config.OWNER_HOME_XP_MULT = 2 -- 집주인도 같은 집 안에 있는 동안 침입 경험치 배수 (위험한 만큼 보상)
 Config.CATCH_DISTANCE = 5 -- 집주인과 도둑이 이 거리 안이면 "닿음"
 Config.CATCH_XP = 40 -- 도둑을 잡은 집주인이 받는 경험치 (+ 도둑이 쌓던 경험치)
 Config.KICK_COOLDOWN = 10 -- 쫓겨난 뒤 같은 집에 다시 못 들어가는 시간 (초)
@@ -27,8 +28,7 @@ Config.LEVEL_SPEED_BONUS_MAX = 20 -- 레벨이 오를수록 최대 +20(속도 36
 Config.LEVEL_SPEED_GROWTH = 0.975 -- 작을수록 빨리 빨라짐. 10레벨 약 20.1, 30레벨 약 26.4, 65레벨 약 32.0(1레벨의 2배), 100레벨 약 34.4
 Config.BASE_JUMP_POWER = 50
 Config.BASE_JUMP_HEIGHT = 7.2
-Config.BASE_STRENGTH = 0 -- 힘. 나중에 레벨/게임패스로 올릴 수 있게
-Config.WEIGHT_SLOWDOWN = 0.05 -- (무게 - 힘) 1당 5% 느려짐
+Config.WEIGHT_SLOWDOWN = 0.05 -- 훔친 가구: 무게 1당 5% 느려짐 (내 가구는 안 느려짐)
 Config.MIN_SPEED_FACTOR = 0.25 -- 아무리 무거워도 최소 25% 속도
 Config.BUMP_DISTANCE = 4 -- 들고 있는 사람과 이 거리 안으로 부딪히면 떨어뜨림
 Config.BUMP_IMMUNITY = 3 -- 물건을 든 직후 이 시간 동안은 부딪혀도 안 떨어뜨림
@@ -78,9 +78,9 @@ function Config.incomePerSecond(level: number): number
 	return level * Config.INCOME_PER_LEVEL
 end
 
--- 무게/힘에 따른 이동속도 배율 (0.25 ~ 1)
-function Config.speedFactor(weight: number, strength: number): number
-	local factor = 1 - math.max(0, weight - strength) * Config.WEIGHT_SLOWDOWN
+-- 훔친 가구 무게에 따른 이동속도 배율 (0.25 ~ 1)
+function Config.speedFactor(weight: number): number
+	local factor = 1 - weight * Config.WEIGHT_SLOWDOWN
 	return math.clamp(factor, Config.MIN_SPEED_FACTOR, 1)
 end
 

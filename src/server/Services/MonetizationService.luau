@@ -7,7 +7,6 @@
 	  · 같은 영수증은 두 번 지급하지 않음 (ProcessedReceipts에 기록)
 	  · 지급 후 바로 저장, 저장 실패 시 NotProcessedYet → 로블록스가 나중에 다시 시도
 	- 효과 계산은 src/shared/Monetization.luau (수익 배수, 경험치 배수)
-	  힘은 Strength Attribute → FurnitureService가 이동속도 계산에 사용
 ]]
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -20,7 +19,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local DataService = require(script.Parent.DataService)
-local FurnitureService = require(script.Parent.FurnitureService)
 local PotionService = require(script.Parent.PotionService)
 
 local MonetizationService = {}
@@ -31,9 +29,6 @@ local notify: (player: Player, message: string, kind: string?) -> () = function(
 
 local function grantPass(player: Player, pass: Monetization.Pass)
 	player:SetAttribute("Pass_" .. pass.key, true)
-	if pass.key == "Strong" then
-		player:SetAttribute("Strength", Config.BASE_STRENGTH + Monetization.STRONG_BONUS)
-	end
 end
 
 -- 접속 시 게임패스 보유 확인
@@ -133,7 +128,6 @@ function MonetizationService.init(notifyFn: (player: Player, message: string, ki
 			if pass.key == key then
 				grantPass(player, pass)
 				notify(player, string.format("(테스트) %s 지급!", pass.name), "level")
-				FurnitureService.refreshSpeed(player)
 				return
 			end
 		end
@@ -149,7 +143,6 @@ function MonetizationService.init(notifyFn: (player: Player, message: string, ki
 		if pass then
 			grantPass(player, pass)
 			notify(player, string.format("%s 구매 완료! 영구 적용돼요 🎉", pass.name), "level")
-			FurnitureService.refreshSpeed(player) -- 힘 패스면 들고 있는 속도 바로 반영
 		end
 	end)
 end

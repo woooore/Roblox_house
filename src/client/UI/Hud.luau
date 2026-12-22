@@ -302,12 +302,15 @@ function Hud.start()
 			if mountPercent > 0 then
 				tags ..= string.format(" 🦁 +%d%%", mountPercent)
 			end
+			local ownerHome = player:GetAttribute("OwnerHome") == true
+			banner.BackgroundColor3 = if ownerHome then Color3.fromRGB(190, 70, 10) else Color3.fromRGB(120, 20, 20)
 			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중 (초당 +%s)%s", owner, Util.formatNumber(math.floor(perSecond + 0.5)), tags)
 			bannerAmount.Text = string.format(
-				"+%s %s · +%d XP  (나가야 확정! 잡히면 몰수)",
+				"+%s %s · +%d XP%s  (나가야 확정! 잡히면 몰수)",
 				Util.formatNumber(player:GetAttribute("PendingMoney") or 0),
 				Config.CURRENCY_NAME,
-				player:GetAttribute("PendingXp") or 0
+				player:GetAttribute("PendingXp") or 0,
+				if ownerHome then string.format(" 🔥집주인 있음 x%d", Config.OWNER_HOME_XP_MULT) else ""
 			)
 		else
 			banner.Visible = false
@@ -320,10 +323,9 @@ function Hud.start()
 			carryLabel.Visible = true
 			local stolen = player:GetAttribute("CarryingStolen") == true
 			carryLabel.Text = string.format(
-				"%s %s 들고 있는 중 · 속도 %d%% · [G] 내려놓기",
+				"%s %s 들고 있는 중 · [G] 내려놓기",
 				if stolen then "🚨 도난품" else "📦",
-				itemName,
-				player:GetAttribute("CarrySpeed") or 100
+				itemName
 			)
 			carryLabel.BackgroundColor3 = if stolen then Color3.fromRGB(140, 20, 20) else Color3.fromRGB(25, 25, 30)
 		else
@@ -331,7 +333,7 @@ function Hud.start()
 		end
 	end
 
-	for _, name in ipairs({ "CarryingItem", "CarrySpeed", "CarryingStolen" }) do
+	for _, name in ipairs({ "CarryingItem", "CarryingStolen" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshCarry)
 	end
 	refreshCarry()
@@ -350,9 +352,6 @@ function Hud.start()
 		end
 		if Monetization.hasPass(player, "XpX2") then
 			table.insert(parts, "⭐경험치x2")
-		end
-		if Monetization.hasPass(player, "Strong") then
-			table.insert(parts, "💪힘+" .. Monetization.STRONG_BONUS)
 		end
 		local mountId = player:GetAttribute("Mount")
 		local mountDef = if type(mountId) == "string" then Mounts.get(mountId) else nil
@@ -402,7 +401,7 @@ function Hud.start()
 	for _, name in ipairs({ "Money", "UnlimitedMoney" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)
 	end
-	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp", "Mount", "Level" }) do
+	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp", "Mount", "Level", "OwnerHome" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshBanner)
 	end
 	player:GetAttributeChangedSignal("Mount"):Connect(refreshBuffs)

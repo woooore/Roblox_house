@@ -65,13 +65,6 @@ Monetization.PASSES = {
 		robux = 149,
 	},
 	{
-		key = "Strong",
-		id = 0,
-		name = "💪 장사",
-		description = "힘 +5: 훔친 무거운 가구를 들고도 덜 느려져요",
-		robux = 99,
-	},
-	{
 		key = "PremiumSkins",
 		id = 0,
 		name = "✨ 프리미엄 인테리어",
@@ -187,7 +180,6 @@ Monetization.PRODUCTS = {
 	},
 } :: { Product }
 
-Monetization.STRONG_BONUS = 5 -- 장사 패스 힘 보너스
 Monetization.VIP_INCOME = 1.2 -- 👑 VIP 침입 수익 배수
 Monetization.VIP_DAILY = 2 -- 👑 VIP 출석 보상 배수
 Monetization.PARTY_INCOME = 2 -- 🎉 서버 코인 파티 수익 배수

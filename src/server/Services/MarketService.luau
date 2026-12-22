@@ -242,13 +242,13 @@ local function buildMart(mart: MapLayout.Mart)
 
 		addBillboard(stand, Mounts.seatY(def) + 4.2, {
 			string.format("%s %s", def.emoji, def.name),
-			string.format("💰 %s %s", Util.formatNumber(def.price), Config.CURRENCY_NAME),
+			"💰 " .. Mounts.priceText(def),
 			string.format("⚡ 속도·코인·XP +%d%%", def.bonusPercent),
 		}, 90, false)
 
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ObjectText = string.format("%s %s · %s %s (+%d%%)", def.emoji, def.name, Util.formatNumber(def.price), Config.CURRENCY_NAME, def.bonusPercent)
-		prompt.ActionText = "코인 구매 / 타기"
+		prompt.ObjectText = string.format("%s %s · %s (+%d%%)", def.emoji, def.name, Mounts.priceText(def), def.bonusPercent)
+		prompt.ActionText = if def.pass then "로벅스 구매 / 타기" else "코인 구매 / 타기"
 		prompt.KeyboardKeyCode = Enum.KeyCode.E
 		prompt.HoldDuration = 0.3
 		prompt.MaxActivationDistance = 12

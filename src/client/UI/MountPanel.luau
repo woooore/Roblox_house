@@ -11,9 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Mounts = require(ReplicatedStorage.Shared.Mounts)
-local Util = require(ReplicatedStorage.Shared.Util)
 
 local player = Players.LocalPlayer
 
@@ -180,7 +178,7 @@ function MountPanel.start()
 			Size = UDim2.new(1, -130, 0, 18),
 			TextSize = 13,
 			TextColor3 = Color3.fromRGB(255, 220, 120),
-			Text = string.format("💰 %s %s · 속도·코인·XP +%d%%", Util.formatNumber(def.price), Config.CURRENCY_NAME, def.bonusPercent),
+			Text = string.format("💰 %s · 속도·코인·XP +%d%%", Mounts.priceText(def), def.bonusPercent),
 		})
 		local action = Instance.new("TextButton")
 		action.AnchorPoint = Vector2.new(1, 0.5)

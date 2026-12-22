@@ -313,6 +313,13 @@ function Hud.start()
 
 	local function refreshBuffs()
 		local parts = {}
+		local party = math.floor(Monetization.partyRemaining())
+		if party > 0 then
+			table.insert(parts, string.format("🎉파티 수익x2 %d:%02d", party // 60, party % 60))
+		end
+		if Monetization.hasPass(player, "VIP") then
+			table.insert(parts, "👑VIP")
+		end
 		if Monetization.hasPass(player, "IncomeX2") then
 			table.insert(parts, "💰수익x2")
 		end

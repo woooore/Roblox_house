@@ -14,6 +14,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -64,7 +65,18 @@ local function grantProduct(player: Player, product: Monetization.Product)
 		notify(player, string.format("⚡ 경험치 2배 부스트 %d분 추가!", product.boostMinutes), "level")
 	end
 	if product.potion then
-		PotionService.give(player, product.potion)
+		PotionService.give(player, product.potion, product.potionSeconds)
+	end
+	if product.partyMinutes then
+		-- 🎉 서버 전체 파티: 이미 열려 있으면 시간 누적
+		local base = math.max(Workspace:GetServerTimeNow(), Workspace:GetAttribute("PartyUntil") or 0)
+		Workspace:SetAttribute("PartyUntil", base + product.partyMinutes * 60)
+		for _, other in ipairs(Players:GetPlayers()) do
+			notify(other, string.format("🎉 %s님이 코인 파티를 열었어요! %d분간 모두 침입 수익 2배!", player.DisplayName, product.partyMinutes), "level")
+		end
+	end
+	if product.once then
+		DataService.markOnce(player, "Bought_" .. product.key)
 	end
 end
 

@@ -190,7 +190,12 @@ function Shop.start()
 
 	header("아이템 (여러 번 구매 가능)")
 	for _, product in ipairs(Monetization.PRODUCTS) do
-		row(product.name, product.description, product.robux, function()
+		local onceKey = "Bought_" .. product.key
+		local button
+		button = row(product.name, product.description, product.robux, function()
+			if product.once and player:GetAttribute(onceKey) then
+				return
+			end
 			if product.id == 0 then
 				notReady(product.key)
 				return
@@ -198,6 +203,17 @@ function Shop.start()
 			status.Text = ""
 			MarketplaceService:PromptProductPurchase(player, product.id)
 		end)
+		if product.once then
+			local function refreshOnce()
+				if player:GetAttribute(onceKey) then
+					button.Text = "구매 완료 ✓"
+					button.BackgroundColor3 = Color3.fromRGB(80, 80, 90)
+					button.AutoButtonColor = false
+				end
+			end
+			player:GetAttributeChangedSignal(onceKey):Connect(refreshOnce)
+			refreshOnce()
+		end
 	end
 
 	-- 보유 중인 패스 표시

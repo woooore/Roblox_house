@@ -13,11 +13,13 @@
 	- OwnedMounts  : 가진 탈것 id 들 ("lion,tiger")
 ]]
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Mounts = require(ReplicatedStorage.Shared.Mounts)
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local Util = require(ReplicatedStorage.Shared.Util)
 local DataService = require(script.Parent.DataService)
 
@@ -37,8 +39,22 @@ local function owned(player: Player): { string }
 	return data.Mounts
 end
 
+-- 가진 탈것인지 (코인으로 샀거나, 전용 게임패스가 있거나)
+local function owns(player: Player, def: Mounts.MountDef): boolean
+	if def.pass then
+		return Monetization.hasPass(player, def.pass)
+	end
+	return table.find(owned(player), def.id) ~= nil
+end
+
 local function syncOwned(player: Player)
-	player:SetAttribute("OwnedMounts", table.concat(owned(player), ","))
+	local ids = {}
+	for _, def in ipairs(Mounts.LIST) do
+		if owns(player, def) then
+			table.insert(ids, def.id)
+		end
+	end
+	player:SetAttribute("OwnedMounts", table.concat(ids, ","))
 end
 
 function MountService.dismount(player: Player)
@@ -100,8 +116,19 @@ end
 
 local function buyMount(player: Player, def: Mounts.MountDef)
 	local list = owned(player)
-	if table.find(list, def.id) then
+	if owns(player, def) then
 		MountService.ride(player, def.id)
+		return
+	end
+	if def.pass then
+		-- 로벅스 전용: 코인으로는 못 삼 → 게임패스 구매 창
+		for _, pass in ipairs(Monetization.PASSES) do
+			if pass.key == def.pass and pass.id ~= 0 then
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+				return
+			end
+		end
+		notify(player, string.format("%s %s은(는) 🛒 상점에서 살 수 있어요", def.emoji, def.name), "info")
 		return
 	end
 	if not DataService.trySpend(player, def.price) then
@@ -131,7 +158,7 @@ function MountService.buyOrRide(player: Player, id: string)
 	if not def then
 		return
 	end
-	if table.find(owned(player), def.id) then
+	if owns(player, def) then
 		if player:GetAttribute("Mount") == def.id then
 			MountService.dismount(player)
 			notify(player, string.format("%s %s에서 내렸어요", def.emoji, def.name), "info")
@@ -163,7 +190,7 @@ local function onRequest(player: Player, action: any, id: any)
 	if action == "buy" then
 		buyMount(player, def)
 	elseif action == "ride" then
-		if not table.find(owned(player), def.id) then
+		if not owns(player, def) then
 			notify(player, "아직 없는 탈것이에요. 먼저 사세요!", "fail")
 			return
 		end
@@ -185,6 +212,14 @@ function MountService.init(notifyFn: (player: Player, message: string, kind: str
 	remote.OnServerEvent:Connect(onRequest)
 
 	local function watch(player: Player)
+		-- 전용 탈것 패스를 사면 바로 목록에 추가
+		for _, def in ipairs(Mounts.LIST) do
+			if def.pass then
+				player:GetAttributeChangedSignal("Pass_" .. def.pass):Connect(function()
+					syncOwned(player)
+				end)
+			end
+		end
 		-- 가구에 숨으면 내림
 		player:GetAttributeChangedSignal("Hidden"):Connect(function()
 			if player:GetAttribute("Hidden") and player:GetAttribute("Mount") then

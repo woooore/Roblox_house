@@ -10,6 +10,10 @@
 	- seatY: 등 높이 (타는 사람이 앉는 높이)
 ]]
 
+local Config = require(script.Parent.Config)
+local Monetization = require(script.Parent.Monetization)
+local Util = require(script.Parent.Util)
+
 export type MountDef = {
 	id: string,
 	name: string,
@@ -17,6 +21,7 @@ export type MountDef = {
 	price: number,
 	bonusPercent: number,
 	speed: number,
+	pass: string?, -- 있으면 코인이 아니라 이 게임패스를 사야 탈 수 있음
 	style: { [string]: any },
 }
 
@@ -80,6 +85,16 @@ Mounts.LIST = {
 		speed = 1.30,
 		style = { body = RGB(200, 40, 40), spikes = RGB(255, 200, 60), wings = RGB(120, 20, 30), horn = RGB(255, 200, 60), legH = 2.4, bodyH = 2.4, bodyW = 2.4, bodyL = 5.6, neck = true, tail = RGB(200, 40, 40), longTail = true, fire = true },
 	},
+	{
+		id = "phoenix",
+		name = "불사조",
+		emoji = "🔥",
+		price = 0,
+		bonusPercent = 40,
+		speed = 1.40,
+		pass = "PhoenixMount",
+		style = { body = RGB(255, 150, 30), mane = RGB(255, 60, 30), horn = RGB(255, 240, 120), wings = RGB(255, 210, 60), legH = 2.2, bodyH = 2, bodyW = 2, bodyL = 4.6, neck = true, tail = RGB(255, 70, 30), longTail = true, sparkle = true, fire = true },
+	},
 } :: { MountDef }
 
 Mounts.byId = {} :: { [string]: MountDef }
@@ -106,6 +121,18 @@ function Mounts.bonusPercentOf(player: Player): number
 	local id = player:GetAttribute("Mount")
 	local def = if type(id) == "string" then Mounts.get(id) else nil
 	return if def then def.bonusPercent else 0
+end
+
+-- 진열대·탈것 창에 보여줄 가격
+function Mounts.priceText(def: MountDef): string
+	if def.pass then
+		for _, pass in ipairs(Monetization.PASSES) do
+			if pass.key == def.pass then
+				return string.format("R$ %d", pass.robux)
+			end
+		end
+	end
+	return string.format("%s %s", Util.formatNumber(def.price), Config.CURRENCY_NAME)
 end
 
 function Mounts.seatY(def: MountDef): number

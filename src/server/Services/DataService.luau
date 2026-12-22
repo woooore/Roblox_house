@@ -23,6 +23,7 @@ export type PlayerData = {
 	LastDailyDay: number, -- 마지막으로 출석 보상 받은 날 (UTC 기준 일 번호)
 	DailyStreak: number, -- 연속 출석 일수
 	Mounts: { string }, -- 가진 탈것 id 목록
+	OnceFlags: { [string]: boolean }, -- 계정당 한 번짜리 기록 (이스터에그 보상, 스타터 팩 등)
 	Furniture: { any },
 	XpBoostUntil: number, -- 경험치 부스트 끝나는 시각 (os.time)
 	ProcessedReceipts: { string }, -- 이미 지급한 결제 영수증 (중복 지급 방지)
@@ -49,6 +50,7 @@ local function defaultData(): PlayerData
 		LastDailyDay = 0,
 		DailyStreak = 0,
 		Mounts = {},
+		OnceFlags = {},
 		Furniture = {},
 		XpBoostUntil = 0,
 		ProcessedReceipts = {},
@@ -182,6 +184,9 @@ function DataService.load(player: Player)
 
 	profiles[player] = { data = data, canSave = canSave }
 	syncAttributes(player, data)
+	for key in pairs(data.OnceFlags) do
+		player:SetAttribute(key, true)
+	end
 	player:SetAttribute("DataLoaded", true)
 end
 
@@ -259,9 +264,24 @@ function DataService.claimDaily(player: Player): (number, number)
 	end
 	data.LastDailyDay = today
 	local reward = Config.DAILY_REWARD_BASE * data.DailyStreak + Config.DAILY_REWARD_PER_LEVEL * data.Level
+	if Monetization.hasPass(player, "VIP") then
+		reward *= Monetization.VIP_DAILY
+	end
 	data.Money += reward
 	syncAttributes(player, data)
 	return reward, data.DailyStreak
+end
+
+-- 계정당 한 번짜리 기록. 처음이면 true, 이미 했으면(또는 데이터가 없으면) false
+-- 기록은 데이터에 저장되고, 클라이언트는 같은 이름의 Attribute 로 볼 수 있음
+function DataService.markOnce(player: Player, key: string): boolean
+	local data = DataService.get(player)
+	if not data or data.OnceFlags[key] then
+		return false
+	end
+	data.OnceFlags[key] = true
+	player:SetAttribute(key, true)
+	return true
 end
 
 -- 경험치 2배 부스트 시간 추가 (남은 시간에 누적)

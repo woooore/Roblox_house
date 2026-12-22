@@ -114,6 +114,10 @@ local function isBlocked(x: number, z: number, margin: number, plotMargin: numbe
 			return true
 		end
 	end
+	-- 비밀 장소 (나무는 따로 둘러 심음)
+	if math.abs(x - MapLayout.SECRET.x) < 15 and math.abs(z - MapLayout.SECRET.z) < 15 then
+		return true
+	end
 	for _, mart in ipairs(MapLayout.MARTS) do
 		if math.abs(x - mart.x) < mart.sizeX / 2 + margin and math.abs(z - mart.z) < mart.sizeZ / 2 + margin then
 			return true
@@ -153,11 +157,21 @@ local function buildDecorations(parent: Instance)
 	end
 end
 
+-- 비밀 장소를 나무로 둘러싸서 가까이 가야 보이게
+local function buildSecretGrove(parent: Instance)
+	for i = 0, 7 do
+		local angle = i / 8 * math.pi * 2
+		local position = Vector3.new(MapLayout.SECRET.x + math.cos(angle) * 12, 0, MapLayout.SECRET.z + math.sin(angle) * 12)
+		buildTree(parent, position, 1)
+	end
+end
+
 function TownService.init()
 	local town = Instance.new("Folder")
 	town.Name = "Town"
 	buildRoads(town)
 	buildDecorations(town)
+	buildSecretGrove(town)
 	town.Parent = Workspace
 end
 

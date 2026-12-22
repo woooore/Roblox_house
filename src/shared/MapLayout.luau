@@ -75,6 +75,9 @@ MapLayout.MARTS = {
 	{ id = "sushi", name = "🍣 회전 가구 · 🦁 탈것 마트", x = 0, z = 0, sizeX = 150, sizeZ = 96 },
 } :: { Mart }
 
+-- 🦆 비밀 장소 (이스터에그). 미니맵에는 일부러 안 그림
+MapLayout.SECRET = { x = -225, z = -140 }
+
 -- 미니맵에 그릴 범위
 MapLayout.BOUNDS = { minX = -250, maxX = 250, minZ = -165, maxZ = 165 }
 

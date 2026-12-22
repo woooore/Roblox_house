@@ -19,6 +19,8 @@ local MonetizationService = require(Services.MonetizationService)
 local PotionService = require(Services.PotionService)
 local DayNightService = require(Services.DayNightService)
 local MountService = require(Services.MountService)
+local PerkService = require(Services.PerkService)
+local EasterEggService = require(Services.EasterEggService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -60,6 +62,8 @@ PotionService.init(notify)
 MonetizationService.init(notify, studioTestRemote)
 DayNightService.init()
 MountService.init(notify, mountRemote)
+PerkService.init()
+EasterEggService.init(notify)
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)

@@ -91,18 +91,18 @@ function MountService.ride(player: Player, id: string): boolean
 	end
 	MountService.dismount(player)
 
-	-- HumanoidRootPart 가운데가 등 위(seatY + 0.4)에 오도록 HipHeight 를 올림
+	-- HumanoidRootPart 가운데가 등 위(seatY + 1 = 엉덩이가 등에 닿는 높이)에 오도록 HipHeight 를 올림
 	-- (R6 는 다리 길이 2 만큼 따로 더해짐)
 	local legs = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else 0
 	local half = root.Size.Y / 2
 	humanoid:SetAttribute("BaseHipHeight", humanoid.HipHeight)
-	humanoid.HipHeight = math.max(0, Mounts.seatY(def) + 0.4 - half - legs)
+	humanoid.HipHeight = math.max(0, Mounts.seatY(def) + 1 - half - legs)
 
 	local model = Mounts.build(def)
 	-- 탈것 바닥 = 몸이 다 올라간 뒤 HumanoidRootPart 기준 (HipHeight + 몸통 반 + 다리) 아래
 	-- (용접은 상대 위치로 고정되니까 올라간 뒤 기준으로 맞춰 둠)
 	local groundOffset = humanoid.HipHeight + half + legs
-	model:PivotTo(root.CFrame * CFrame.new(0, -groundOffset, 0))
+	model:PivotTo(root.CFrame * CFrame.new(0, -groundOffset, -Mounts.SEAT_BACK))
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = root
 	weld.Part1 = model.PrimaryPart

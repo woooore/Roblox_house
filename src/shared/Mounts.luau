@@ -139,7 +139,11 @@ function Mounts.seatY(def: MountDef): number
 	return def.style.legH + def.style.bodyH
 end
 
--- 탈것 모델 만들기. 기준점(WorldPivot) = 바닥 가운데, 부품은 전부 Body 에 용접됨 (Anchored 아님)
+-- 타는 사람이 몸통 가운데보다 얼마나 뒤에 앉는지 (목·갈기에 안 파묻히게)
+Mounts.SEAT_BACK = 0.6
+
+-- 탈것 모델 만들기. 기준점(Pivot) = 바닥 가운데 (발바닥), 부품은 전부 Body 에 붙어 있음 (Anchored 아님)
+-- 다리·꼬리·날개는 "Motion" Attribute 가 있는 Weld 로 붙어 있어서 클라이언트(MountAnimator)가 움직임
 function Mounts.build(def: MountDef): Model
 	local o = def.style
 	local model = Instance.new("Model")
@@ -147,91 +151,146 @@ function Mounts.build(def: MountDef): Model
 
 	local legH, bodyH, bodyW, bodyL = o.legH, o.bodyH, o.bodyW, o.bodyL
 	local bodyY = legH + bodyH / 2
+	local top = legH + bodyH
+	local light = (o.body :: Color3):Lerp(Color3.new(1, 1, 1), 0.45) -- 배·주둥이
+	local dark = (o.body :: Color3):Lerp(Color3.new(0, 0, 0), 0.35) -- 발
 
-	local body: BasePart
-	local function add(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): BasePart
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.CFrame = cf
-		part.Color = color
-		part.Material = material or M.SmoothPlastic
+	local function part(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Name = name
 		if shape then
-			part.Shape = shape
+			p.Shape = shape
 		end
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.Anchored = false
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Massless = true
-		part.Parent = model
-		if body then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = body
-			weld.Part1 = part
-			weld.Parent = part
-		end
-		return part
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = material or M.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Anchored = false
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.Parent = model
+		return p
 	end
 
-	body = add("Body", Vector3.new(bodyW, bodyH, bodyL), CFrame.new(0, bodyY, 0), o.body, M.Fabric)
+	local body = part("Body", Vector3.new(bodyW, bodyH, bodyL), CFrame.new(0, bodyY, 0), o.body)
 	model.PrimaryPart = body
+	-- PrimaryPart 가 있으면 Model.WorldPivot 은 무시되고 PrimaryPart 의 PivotOffset 이 쓰임
+	body.PivotOffset = CFrame.new(0, -bodyY, 0)
 
-	-- 다리 4개
+	-- 고정해서 붙이기 (base 를 안 주면 몸통에)
+	local function add(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?, base: BasePart?): Part
+		local p = part(name, size, cf, color, material, shape)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = base or body
+		weld.Part1 = p
+		weld.Parent = p
+		return p
+	end
+	-- 움직이게 붙이기: hinge 위치를 중심으로 회전
+	local function joint(name: string, size: Vector3, cf: CFrame, color: Color3, hinge: Vector3, motion: string): Part
+		local p = part(name, size, cf, color)
+		local pivot = CFrame.new(hinge)
+		local weld = Instance.new("Weld")
+		weld.Part0 = body
+		weld.Part1 = p
+		weld.C0 = body.CFrame:ToObjectSpace(pivot)
+		weld.C1 = p.CFrame:ToObjectSpace(pivot)
+		weld:SetAttribute("Motion", motion)
+		weld:SetAttribute("BaseC0", weld.C0) -- 움직이기 전 원래 자세
+		model:SetAttribute("JointCount", (model:GetAttribute("JointCount") or 0) + 1)
+		weld.Parent = p
+		return p
+	end
+
+	-- 배 + 안장
+	add("Belly", Vector3.new(bodyW * 0.8, 0.2, bodyL * 0.8), CFrame.new(0, legH - 0.05, 0), light)
+	add("Saddle", Vector3.new(bodyW + 0.15, 0.6, 1.8), CFrame.new(0, top - 0.2, Mounts.SEAT_BACK), RGB(150, 40, 45), M.Fabric)
+
+	-- 다리 4개 + 발 (대각선끼리 같이 움직임)
 	for _, x in ipairs({ -1, 1 }) do
 		for _, z in ipairs({ -1, 1 }) do
-			add("Leg", Vector3.new(0.7, legH + 0.3, 0.7), CFrame.new(x * (bodyW / 2 - 0.4), (legH + 0.3) / 2, z * (bodyL / 2 - 0.6)), o.body, M.Fabric)
+			local lx, lz = x * (bodyW / 2 - 0.35), z * (bodyL / 2 - 0.6)
+			local leg = joint("Leg", Vector3.new(0.7, legH + 0.3, 0.8), CFrame.new(lx, (legH + 0.3) / 2, lz), o.body, Vector3.new(lx, legH + 0.2, lz), if x == z then "legA" else "legB")
+			add("Paw", Vector3.new(0.8, 0.4, 1.1), CFrame.new(lx, 0.2, lz - 0.15), dark, nil, nil, leg)
 		end
 	end
 
 	-- 목 + 머리
-	local headSize = if o.bigHead then Vector3.new(2, 1.8, 2.6) else Vector3.new(1.4, 1.4, 1.8)
-	local headY = legH + bodyH + (if o.neck then 1.4 else 0.3)
-	local headZ = -bodyL / 2 - headSize.Z / 2 + 0.6
+	local headSize = if o.bigHead then Vector3.new(2, 1.8, 2.2) else Vector3.new(1.5, 1.4, 1.4)
+	local headY = top + (if o.neck then 1.5 else 0.5)
+	local headZ = -bodyL / 2 - headSize.Z / 2 + 0.4
 	if o.neck then
-		add("Neck", Vector3.new(0.9, 2.2, 0.9), CFrame.new(0, legH + bodyH + 0.3, -bodyL / 2 + 0.4) * CFrame.Angles(math.rad(-25), 0, 0), o.body, M.Fabric)
+		add("Neck", Vector3.new(0.95, 2.4, 1.1), CFrame.new(0, top + 0.4, -bodyL / 2 + 0.3) * CFrame.Angles(math.rad(-25), 0, 0), o.body)
 	end
-	local head = add("Head", headSize, CFrame.new(0, headY, headZ), o.body, M.Fabric)
-	-- 눈
+	local head = add("Head", headSize, CFrame.new(0, headY, headZ), o.body)
+	local frontZ = headZ - headSize.Z / 2
+	-- 주둥이 + 코
+	local muzzle = Vector3.new(headSize.X * 0.65, headSize.Y * 0.45, if o.bigHead then 1.2 else 0.7)
+	local muzzleY = headY - headSize.Y * 0.22
+	add("Muzzle", muzzle, CFrame.new(0, muzzleY, frontZ - muzzle.Z / 2 + 0.05), light)
+	add("Nose", Vector3.new(muzzle.X * 0.45, 0.22, 0.15), CFrame.new(0, muzzleY + muzzle.Y / 2 - 0.1, frontZ - muzzle.Z), RGB(40, 30, 30))
 	for _, x in ipairs({ -1, 1 }) do
-		add("Eye", Vector3.new(0.25, 0.25, 0.25), head.CFrame * CFrame.new(x * headSize.X * 0.3, headSize.Y * 0.15, -headSize.Z / 2), Color3.new(0, 0, 0), M.SmoothPlastic, Enum.PartType.Ball)
-	end
-	-- 코
-	add("Nose", Vector3.new(0.4, 0.3, 0.2), head.CFrame * CFrame.new(0, -headSize.Y * 0.2, -headSize.Z / 2 - 0.05), Color3.fromRGB(40, 30, 30))
-
-	if o.maneBall then
-		add("Mane", Vector3.new(2.6, 2.6, 2.6), CFrame.new(0, headY, headZ + 0.6), o.maneBall, M.Grass, Enum.PartType.Ball)
-	end
-	if o.mane then
-		add("Mane", Vector3.new(0.4, 0.8, bodyL * 0.5), CFrame.new(0, legH + bodyH + 0.3, -bodyL / 4), o.mane, M.Fabric)
-	end
-	if o.stripes then
-		for i = -1, 1 do
-			add("Stripe", Vector3.new(bodyW + 0.05, bodyH * 0.7, 0.35), CFrame.new(0, bodyY + 0.2, i * bodyL / 4), o.stripes, M.Fabric)
+		-- 눈 (흰자 + 눈동자)
+		local ex, ey = x * headSize.X * 0.3, headY + headSize.Y * 0.18
+		add("Eye", Vector3.new(0.36, 0.4, 0.08), CFrame.new(ex, ey, frontZ - 0.02), Color3.new(1, 1, 1))
+		add("Pupil", Vector3.new(0.18, 0.26, 0.08), CFrame.new(ex, ey, frontZ - 0.06), RGB(20, 20, 25))
+		-- 귀 (공룡은 없음)
+		if not o.bigHead then
+			local earHeight = if o.neck then 0.7 else 0.5
+			add("Ear", Vector3.new(0.4, earHeight, 0.25), CFrame.new(x * headSize.X * 0.36, headY + headSize.Y / 2 + earHeight / 2 - 0.05, headZ + 0.2), o.body)
 		end
 	end
+
+	if o.maneBall then
+		-- 갈기: 얼굴 뒤를 두르는 두 겹 원판 (얼굴을 안 가림)
+		local turn = CFrame.Angles(0, math.rad(90), 0)
+		add("Mane", Vector3.new(0.7, 2.7, 2.7), CFrame.new(0, headY, headZ + 0.35) * turn, o.maneBall, M.Fabric, Enum.PartType.Cylinder)
+		add("Mane", Vector3.new(0.7, 2.2, 2.2), CFrame.new(0, headY - 0.1, headZ + 0.95) * turn, (o.maneBall :: Color3):Lerp(Color3.new(0, 0, 0), 0.25), M.Fabric, Enum.PartType.Cylinder)
+	end
+	if o.mane then
+		-- 목덜미 갈기 (목을 따라 비스듬히)
+		add("Mane", Vector3.new(0.35, 2.4, 0.5), CFrame.new(0, top + 0.65, -bodyL / 2 + 0.95) * CFrame.Angles(math.rad(-25), 0, 0), o.mane, M.Fabric)
+		add("Mane", Vector3.new(0.5, 0.4, 0.9), CFrame.new(0, headY + headSize.Y / 2 + 0.1, headZ + 0.1), o.mane, M.Fabric)
+	end
+	if o.stripes then
+		for i = -2, 2 do
+			add("Stripe", Vector3.new(bodyW + 0.06, bodyH * 0.65, 0.25), CFrame.new(0, bodyY + bodyH * 0.19, i * bodyL / 5.5), o.stripes)
+		end
+		add("Stripe", Vector3.new(headSize.X * 0.5, 0.12, 0.8), CFrame.new(0, headY + headSize.Y / 2 + 0.03, headZ - 0.1), o.stripes)
+	end
 	if o.horn then
-		add("Horn", Vector3.new(1.4, 0.3, 0.3), CFrame.new(0, headY + headSize.Y / 2 + 0.6, headZ - 0.2) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(0, 0, 0), o.horn, M.Neon, Enum.PartType.Cylinder)
+		add("Horn", Vector3.new(1.4, 0.3, 0.3), CFrame.new(0, headY + headSize.Y / 2 + 0.6, frontZ + 0.3) * CFrame.Angles(math.rad(-20), 0, 0) * CFrame.Angles(0, 0, math.rad(90)), o.horn, M.Neon, Enum.PartType.Cylinder)
 	end
 	if o.spikes then
-		for i = 0, 3 do
-			add("Spike", Vector3.new(0.3, 0.8, 0.6), CFrame.new(0, legH + bodyH + 0.4, -bodyL / 2 + 1.4 + i * (bodyL - 1.8) / 3) * CFrame.Angles(math.rad(20), 0, 0), o.spikes, M.SmoothPlastic)
+		-- 등 가시 (앉는 자리는 비움)
+		for i = 0, 5 do
+			local z = -bodyL / 2 + 0.4 + i * (bodyL - 0.8) / 5
+			if math.abs(z - Mounts.SEAT_BACK) > 1.2 then
+				add("Spike", Vector3.new(0.3, 0.8, 0.5), CFrame.new(0, top + 0.3, z) * CFrame.Angles(math.rad(20), 0, 0), o.spikes)
+			end
 		end
 	end
 	if o.wings then
 		for _, x in ipairs({ -1, 1 }) do
-			add("Wing", Vector3.new(4, 0.2, 2.6), CFrame.new(x * (bodyW / 2 + 1.8), bodyY + 0.8, 0) * CFrame.Angles(0, 0, math.rad(x * 20)), o.wings, M.Fabric)
+			local shoulder = Vector3.new(x * bodyW / 2, top - 0.3, -0.6)
+			joint("Wing", Vector3.new(4, 0.2, 2.2), CFrame.new(shoulder) * CFrame.Angles(0, 0, math.rad(x * 25)) * CFrame.new(x * 2, 0, 0), o.wings, shoulder, if x < 0 then "wingL" else "wingR")
 		end
 	end
 	if o.tail then
-		local tailLength = if o.longTail then 3.4 else 2
-		add("Tail", Vector3.new(0.4, 0.4, tailLength), CFrame.new(0, bodyY + 0.3, bodyL / 2 + tailLength / 2 - 0.2) * CFrame.Angles(math.rad(20), 0, 0), o.tail, M.Fabric)
+		local tailLength = if o.longTail then 3.4 else 2.2
+		local root = Vector3.new(0, top - 0.5, bodyL / 2 - 0.1)
+		local tail = joint("Tail", Vector3.new(0.4, 0.4, tailLength), CFrame.new(root) * CFrame.Angles(math.rad(30), 0, 0) * CFrame.new(0, 0, tailLength / 2), o.tail, root, "tail")
+		if o.maneBall then
+			add("TailTip", Vector3.new(0.7, 0.7, 0.8), tail.CFrame * CFrame.new(0, 0, tailLength / 2), o.maneBall, M.Fabric, nil, tail)
+		end
 	end
 	if o.sparkle then
 		local sparkles = Instance.new("Sparkles")
-		sparkles.SparkleColor = Color3.fromRGB(255, 180, 240)
+		sparkles.SparkleColor = RGB(255, 180, 240)
 		sparkles.Parent = body
 	end
 	if o.fire then
@@ -241,7 +300,6 @@ function Mounts.build(def: MountDef): Model
 		fire.Parent = head
 	end
 
-	model.WorldPivot = CFrame.new()
 	return model
 end
 

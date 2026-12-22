@@ -9,10 +9,14 @@
 	- upgrade: 집 앞 표지판의 집 확장 → 집주인만, 최대 단계가 아닐 때
 	- tint   : 내 집에 놓인 내 가구의 🎨 색 바꾸기 → 빈손일 때
 
+	안내 버튼이 겹치지 않게, 가구는 **나와 가장 가까운 것 하나**의 버튼만 보임.
+	(E 가 가운데, F 와 R 은 서로 반대쪽 — 위치는 서버가 UIOffset 으로 정함)
+
 	보이기만 정하는 것이고, 실제로 되는지는 서버가 다시 검사함.
 ]]
 
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
@@ -21,11 +25,17 @@ local PromptFilter = {}
 
 local prompts: { [ProximityPrompt]: boolean } = {}
 
+local FOCUS_DISTANCE = 8.5 -- 이 거리 안의 가구 중 가장 가까운 것만 버튼을 보여줌
+local FOCUS_STICKY = 0.7 -- 다른 가구가 이만큼은 더 가까워야 바뀜 (깜빡임 방지)
+local focused: Model? = nil
+local holding: ProximityPrompt? = nil -- 지금 꾹 누르고 있는 버튼
+
 local function findModel(prompt: ProximityPrompt): Model?
 	return prompt:FindFirstAncestorOfClass("Model")
 end
 
-local function shouldShow(prompt: ProximityPrompt): boolean
+-- 나한테 해당되는 버튼인지 (거리는 안 봄)
+local function isAllowed(prompt: ProximityPrompt): boolean
 	local model = findModel(prompt)
 	if not model then
 		return false
@@ -65,6 +75,14 @@ local function shouldShow(prompt: ProximityPrompt): boolean
 	return true
 end
 
+local function shouldShow(prompt: ProximityPrompt): boolean
+	if not isAllowed(prompt) then
+		return false
+	end
+	-- 집 확장 표지판은 항상, 가구는 가장 가까운 것만
+	return prompt:GetAttribute("Role") == "upgrade" or findModel(prompt) == focused
+end
+
 local function refresh(prompt: ProximityPrompt)
 	prompt.Enabled = shouldShow(prompt)
 end
@@ -72,6 +90,39 @@ end
 local function refreshAll()
 	for prompt in pairs(prompts) do
 		refresh(prompt)
+	end
+end
+
+-- 가장 가까운 가구 하나를 고름
+local function updateFocus()
+	if holding and holding.Parent and holding.Enabled then
+		return -- 꾹 누르는 도중에는 안 바꿈
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local best: Model? = nil
+	local bestDistance = math.huge
+	if root then
+		for prompt in pairs(prompts) do
+			local part = prompt.Parent
+			if part and part:IsA("BasePart") and prompt:GetAttribute("Role") ~= "upgrade" then
+				local distance = (part.Position - root.Position).Magnitude
+				if distance <= FOCUS_DISTANCE then
+					local model = findModel(prompt)
+					if model == focused then
+						distance -= FOCUS_STICKY
+					end
+					if distance < bestDistance and isAllowed(prompt) then
+						best = model
+						bestDistance = distance
+					end
+				end
+			end
+		end
+	end
+	if best ~= focused then
+		focused = best
+		refreshAll()
 	end
 end
 
@@ -122,6 +173,17 @@ function PromptFilter.start()
 
 	for _, name in ipairs({ "Hidden", "CarryingItem" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshAll)
+	end
+
+	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
+		holding = prompt
+	end)
+	ProximityPromptService.PromptButtonHoldEnded:Connect(function()
+		holding = nil
+	end)
+	while true do
+		updateFocus()
+		task.wait(0.1)
 	end
 end
 

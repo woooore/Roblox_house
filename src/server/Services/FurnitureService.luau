@@ -504,7 +504,7 @@ local function createItem(def: FurnitureCatalog.ItemDef, tint: string?): Item
 		tintPrompt.HoldDuration = 0
 		tintPrompt.MaxActivationDistance = 8
 		tintPrompt.RequiresLineOfSight = false
-		tintPrompt.UIOffset = Vector2.new(0, 70)
+		tintPrompt.UIOffset = Vector2.new(0, -80) -- E(들기)를 가운데 두고 F(조사·숨기)와 반대쪽
 		tintPrompt:SetAttribute("Role", "tint")
 		tintPrompt.Parent = model.PrimaryPart
 		tintPrompt.Triggered:Connect(function(player)

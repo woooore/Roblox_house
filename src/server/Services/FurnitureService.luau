@@ -31,6 +31,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
 local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
+local Mounts = require(ReplicatedStorage.Shared.Mounts)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 
@@ -357,10 +358,13 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 		placeInPlot(item, plot, localPlotCFrame(def, x, z, yaw, floorY))
 
 		if plotOwner == player and prevOwnerId ~= nil and prevOwnerId ~= player.UserId then
-			-- 훔치기 성공!
-			local xp = Config.stealXp(def.weight)
+			-- 훔치기 성공! (탈것 타고 있으면 보너스 % 만큼 경험치 추가)
+			local mountMult = Mounts.bonusMultiplier(player)
+			local mountPercent = Mounts.bonusPercentOf(player)
+			local xp = math.floor(Config.stealXp(def.weight) * mountMult + 0.5)
 			local levels = DataService.addXp(player, xp)
-			notify(player, string.format("훔치기 성공! %s님의 %s은(는) 이제 내 것 (+%d XP)", prevOwnerName, def.name, xp), "success")
+			local bonusText = if mountPercent > 0 then string.format(" · 🦁 +%d%%", mountPercent) else ""
+			notify(player, string.format("훔치기 성공! %s님의 %s은(는) 이제 내 것 (+%d XP%s)", prevOwnerName, def.name, xp, bonusText), "success")
 			if levels > 0 then
 				notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
 			end

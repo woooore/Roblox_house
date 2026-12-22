@@ -92,7 +92,7 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("HouseStage", HouseService.getStage(plot))
 	end
 	sendHome(player)
-	notify(player, "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 🍣 회전 가구 마트에서 가구를 사보세요", "info")
+	notify(player, "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 마트에서 가구와 🦁 탈것을 코인으로 사보세요", "info")
 
 	-- 📅 출석 보상
 	local reward, streak = DataService.claimDaily(player)

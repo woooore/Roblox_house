@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
+local Mounts = require(ReplicatedStorage.Shared.Mounts)
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
@@ -102,10 +103,10 @@ function Hud.start()
 	xpFill.Parent = xpBack
 	corner(xpFill, 4)
 
-	-- 돈 표시 아래: 적용 중인 효과 (패스, 부스트)
+	-- 돈 표시 아래: 적용 중인 효과 (패스, 부스트, 탈것)
 	local buffLabel = label({
 		Name = "Buffs",
-		Size = UDim2.fromOffset(420, 26),
+		Size = UDim2.fromOffset(540, 26),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 14, 1, -62),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -120,7 +121,7 @@ function Hud.start()
 	local banner = Instance.new("Frame")
 	banner.Name = "IntrusionBanner"
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Size = UDim2.fromOffset(470, 64)
+	banner.Size = UDim2.fromOffset(520, 64)
 	banner.Position = UDim2.new(0.5, 0, 0, 12)
 	banner.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
 	banner.BackgroundTransparency = 0.15
@@ -263,11 +264,20 @@ function Hud.start()
 		if owner then
 			banner.Visible = true
 			local night = Config.isNight(game:GetService("Lighting").ClockTime)
-			local perSecond = Config.incomePerSecond(player:GetAttribute("Level") or 1) * Monetization.incomeMultiplier(player)
+			local mountMult = Mounts.bonusMultiplier(player)
+			local mountPercent = Mounts.bonusPercentOf(player)
+			local perSecond = Config.incomePerSecond(player:GetAttribute("Level") or 1) * Monetization.incomeMultiplier(player) * mountMult
 			if night then
 				perSecond *= Config.NIGHT_INCOME_MULT
 			end
-			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중 (초당 +%s)%s", owner, Util.formatNumber(perSecond), if night then " 🌙 밤 보너스" else "")
+			local tags = ""
+			if night then
+				tags ..= " 🌙 밤 x1.5"
+			end
+			if mountPercent > 0 then
+				tags ..= string.format(" 🦁 +%d%%", mountPercent)
+			end
+			bannerTitle.Text = string.format("🤫 %s님의 집 침입 중 (초당 +%s)%s", owner, Util.formatNumber(math.floor(perSecond + 0.5)), tags)
 			bannerAmount.Text = string.format(
 				"+%s %s · +%d XP  (나가야 확정! 잡히면 몰수)",
 				Util.formatNumber(player:GetAttribute("PendingMoney") or 0),
@@ -312,6 +322,11 @@ function Hud.start()
 		if Monetization.hasPass(player, "Strong") then
 			table.insert(parts, "💪힘+" .. Monetization.STRONG_BONUS)
 		end
+		local mountId = player:GetAttribute("Mount")
+		local mountDef = if type(mountId) == "string" then Mounts.get(mountId) else nil
+		if mountDef then
+			table.insert(parts, string.format("%s%s +%d%%", mountDef.emoji, mountDef.name, mountDef.bonusPercent))
+		end
 		local boostUntil = player:GetAttribute("XpBoostUntil")
 		local remaining = if type(boostUntil) == "number" then math.floor(boostUntil - Workspace:GetServerTimeNow()) else 0
 		if remaining > 0 then
@@ -355,9 +370,10 @@ function Hud.start()
 	for _, name in ipairs({ "Money", "Level", "Xp", "PendingXp", "UnlimitedMoney" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshStats)
 	end
-	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp" }) do
+	for _, name in ipairs({ "IntrudingOwner", "PendingMoney", "PendingXp", "Mount", "Level" }) do
 		player:GetAttributeChangedSignal(name):Connect(refreshBanner)
 	end
+	player:GetAttributeChangedSignal("Mount"):Connect(refreshBuffs)
 	refreshStats()
 	refreshBanner()
 

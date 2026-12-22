@@ -22,6 +22,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
+local Mounts = require(ReplicatedStorage.Shared.Mounts)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 local FurnitureService = require(script.Parent.FurnitureService)
@@ -168,11 +169,12 @@ local function tickPlayer(player: Player, dt: number)
 		return
 	end
 
-	-- 돈 쌓기
+	-- 돈·경험치 쌓기 (탈것 타고 있으면 보너스 % 만큼 더 빨리 쌓임)
 	local level = player:GetAttribute("Level") or 1
 	local nightMult = if Config.isNight(Lighting.ClockTime) then Config.NIGHT_INCOME_MULT else 1
-	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * nightMult * dt
-	state.pendingXp += Config.XP_PER_SECOND * dt
+	local mountMult = Mounts.bonusMultiplier(player)
+	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * nightMult * mountMult * dt
+	state.pendingXp += Config.XP_PER_SECOND * mountMult * dt
 	player:SetAttribute("PendingMoney", math.floor(state.pending))
 	player:SetAttribute("PendingXp", math.floor(state.pendingXp))
 

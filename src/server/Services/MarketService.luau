@@ -16,8 +16,10 @@ local Util = require(ReplicatedStorage.Shared.Util)
 local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
 local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
 local Conveyor = require(ReplicatedStorage.Shared.Conveyor)
+local Mounts = require(ReplicatedStorage.Shared.Mounts)
 local DataService = require(script.Parent.DataService)
 local FurnitureService = require(script.Parent.FurnitureService)
+local MountService = require(script.Parent.MountService)
 
 local MarketService = {}
 
@@ -40,7 +42,7 @@ end
 
 local function addBillboard(part: BasePart, offsetY: number, lines: { string }, maxDistance: number, big: boolean)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = if big then UDim2.fromOffset(320, 90) else UDim2.fromOffset(180, 56)
+	gui.Size = if big then UDim2.fromOffset(360, 96) elseif #lines >= 3 then UDim2.fromOffset(220, 76) else UDim2.fromOffset(200, 56)
 	gui.StudsOffset = Vector3.new(0, offsetY, 0)
 	gui.MaxDistance = maxDistance
 	gui.Parent = part
@@ -56,7 +58,10 @@ local function addBillboard(part: BasePart, offsetY: number, lines: { string }, 
 		label.Font = Enum.Font.GothamBold
 		label.TextScaled = true
 		label.TextStrokeTransparency = 0.3
-		label.TextColor3 = if i == 1 then Color3.new(1, 1, 1) else Color3.fromRGB(255, 214, 102)
+		label.TextColor3 = if i == 1
+			then Color3.new(1, 1, 1)
+			elseif i == 2 then Color3.fromRGB(255, 214, 102)
+			else Color3.fromRGB(130, 240, 190)
 		label.Text = text
 		label.LayoutOrder = i
 		label.Parent = gui
@@ -125,7 +130,7 @@ local function buildMart(mart: MapLayout.Mart)
 		Color = Color3.fromRGB(230, 80, 70),
 		Parent = model,
 	})
-	addBillboard(roof, 7, { mart.name, "지나가는 가구에 E키를 꾹!" }, 900, true)
+	addBillboard(roof, 7, { mart.name, "가구 & 🦁 탈것 모두 코인으로 구매! (E키)" }, 900, true)
 
 	for _, x in ipairs({ -hx / 2, hx / 2 }) do
 		local lightPart = makePart({
@@ -173,6 +178,87 @@ local function buildMart(mart: MapLayout.Mart)
 		Parent = model,
 	})
 	addBillboard(counter, 4, { "🍣 회전 가구", "가구가 계속 돌아가요" }, 80, false)
+
+	-- 남쪽 🦁 탈것 코너 (유료가 아닌 인게임 코인으로 누구나 구매 가능)
+	local mountZ = 39
+	makePart({
+		Name = "MountZoneCarpet",
+		Size = Vector3.new(136, 0.06, 14),
+		CFrame = CFrame.new(center + Vector3.new(0, 0.23, mountZ)),
+		Color = Color3.fromRGB(240, 195, 105),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		Parent = model,
+	})
+	local mountSign = makePart({
+		Name = "MountZoneSign",
+		Size = Vector3.new(22, 1.2, 0.8),
+		CFrame = CFrame.new(center + Vector3.new(0, ROOF_HEIGHT - 3.5, mountZ + 6.5)),
+		Color = Color3.fromRGB(230, 145, 40),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = model,
+	})
+	addBillboard(mountSign, 2.2, { "🦁 탈것 코너 (코인 구매)", "속도 · 침입 코인 · 경험치 UP! (E키)" }, 220, false)
+
+	local mountCount = #Mounts.LIST
+	local span = 110
+	for i, def in ipairs(Mounts.LIST) do
+		local x = if mountCount > 1 then -span / 2 + (i - 1) * (span / (mountCount - 1)) else 0
+		local standPos = center + Vector3.new(x, 0.6, mountZ)
+		local stand = makePart({
+			Name = "MountStand_" .. def.id,
+			Size = Vector3.new(7.5, 0.8, 7.5),
+			CFrame = CFrame.new(standPos),
+			Color = Color3.fromRGB(58, 58, 72),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = model,
+		})
+		makePart({
+			Name = "MountStandTrim_" .. def.id,
+			Size = Vector3.new(7.8, 0.12, 7.8),
+			CFrame = CFrame.new(center + Vector3.new(x, 1.0, mountZ)),
+			Color = Color3.fromRGB(245, 200, 80),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Parent = model,
+		})
+
+		-- 진열용 3D 탈것 모델 (고정)
+		local display = Mounts.build(def)
+		display.Name = "MountDisplay_" .. def.id
+		for _, desc in ipairs(display:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				desc.Anchored = true
+				desc.CanCollide = false
+				desc.CanQuery = false
+				desc.CanTouch = false
+			elseif desc:IsA("WeldConstraint") then
+				desc:Destroy()
+			end
+		end
+		display:PivotTo(CFrame.new(center + Vector3.new(x, 1.06, mountZ)))
+		display.Parent = model
+
+		addBillboard(stand, Mounts.seatY(def) + 4.2, {
+			string.format("%s %s", def.emoji, def.name),
+			string.format("💰 %s %s", Util.formatNumber(def.price), Config.CURRENCY_NAME),
+			string.format("⚡ 속도·코인·XP +%d%%", def.bonusPercent),
+		}, 90, false)
+
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ObjectText = string.format("%s %s · %s %s (+%d%%)", def.emoji, def.name, Util.formatNumber(def.price), Config.CURRENCY_NAME, def.bonusPercent)
+		prompt.ActionText = "코인 구매 / 타기"
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = 0.3
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = stand
+		local mountId = def.id
+		prompt.Triggered:Connect(function(player)
+			MountService.buyOrRide(player, mountId)
+		end)
+	end
 
 	model.Parent = Workspace
 end

@@ -113,11 +113,34 @@ local function buyMount(player: Player, def: Mounts.MountDef)
 	syncOwned(player)
 	local xp = Config.purchaseXp(def.price)
 	local levels = DataService.addXp(player, xp)
-	notify(player, string.format("%s %s 구매! 이제 타고 다닐 수 있어요 (속도 x%.2f, +%d XP)", def.emoji, def.name, def.speed, xp), "success")
+	notify(player, string.format("%s %s 구매! 이제 타고 다닐 수 있어요 (속도·침입 코인·XP +%d%%, +%d XP)", def.emoji, def.name, def.bonusPercent, xp), "success")
 	if levels > 0 then
 		notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
 	end
 	MountService.ride(player, def.id)
+end
+
+-- 마트 탈것 코너(E키) 등 월드 상호작용용: 없으면 코인으로 구매 후 탑승, 있으면 타기/내리기
+function MountService.buyOrRide(player: Player, id: string)
+	local now = os.clock()
+	if now - (lastRequest[player] or 0) < 0.4 then
+		return
+	end
+	lastRequest[player] = now
+	local def = Mounts.get(id)
+	if not def then
+		return
+	end
+	if table.find(owned(player), def.id) then
+		if player:GetAttribute("Mount") == def.id then
+			MountService.dismount(player)
+			notify(player, string.format("%s %s에서 내렸어요", def.emoji, def.name), "info")
+		else
+			MountService.ride(player, def.id)
+		end
+	else
+		buyMount(player, def)
+	end
 end
 
 local function onRequest(player: Player, action: any, id: any)

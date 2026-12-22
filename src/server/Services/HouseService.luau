@@ -296,9 +296,9 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 		Parent = parent,
 	})
 
-	-- 출입문: 넓고 높게 (도망치기 쉽게)
+	-- 출입문: 넓고 높게 (탈것을 타고도 모든 집에 편하게 드나들 수 있게)
 	local DOOR_WIDTH = math.min(10, w - 6)
-	local DOOR_HEIGHT = math.min(9, fh - 1)
+	local DOOR_HEIGHT = math.min(9.5, fh - 0.5)
 
 	-- 창문 크기·위치 (층마다)
 	local big = stage.windows == "big"

@@ -23,8 +23,8 @@ Config.KICK_COOLDOWN = 10 -- 쫓겨난 뒤 같은 집에 다시 못 들어가는
 
 -- 가구 들기
 Config.BASE_WALKSPEED = 16 -- 1레벨 이동속도
-Config.LEVEL_SPEED_BONUS_MAX = 8 -- 레벨이 오를수록 최대 +8까지 점점 빨라짐 (무한히 가까워지기만 함)
-Config.LEVEL_SPEED_GROWTH = 0.97 -- 작을수록 빨리 빨라짐. 10레벨 약 17.9, 30레벨 약 20.7, 100레벨 약 23.6
+Config.LEVEL_SPEED_BONUS_MAX = 20 -- 레벨이 오를수록 최대 +20(속도 36)까지 점점 빨라짐 (무한히 가까워지기만 함)
+Config.LEVEL_SPEED_GROWTH = 0.975 -- 작을수록 빨리 빨라짐. 10레벨 약 20.1, 30레벨 약 26.4, 65레벨 약 32.0(1레벨의 2배), 100레벨 약 34.4
 Config.BASE_JUMP_POWER = 50
 Config.BASE_JUMP_HEIGHT = 7.2
 Config.BASE_STRENGTH = 0 -- 힘. 나중에 레벨/게임패스로 올릴 수 있게

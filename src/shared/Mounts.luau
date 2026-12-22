@@ -1,8 +1,11 @@
 --[[
-	🦁 탈것 목록. 코인으로 사서 타고 다니면 빨라짐 (한 번 사면 계속 내 것).
+	🦁 탈것 목록. 마트 탈것 코너 또는 탈것 창에서 코인으로 사서 타고 다님 (한 번 사면 계속 내 것).
 
 	- price: 가격 (코인)
-	- speed: 이동속도 배수 (무거운 가구·물약과 곱해짐)
+	- bonusPercent: 가격별 보너스 % (+5%, +10%, +15%, +20%, +25%, +30%)
+	  · 이동속도가 기존 속도보다 해당 % 만큼 빨라짐 (레벨 속도·가구 무게·물약과 곱해짐)
+	  · 탈것을 타고 남의 집에 들어가 있거나 가구를 훔칠 때 코인·경험치도 해당 % 만큼 더 빨리 쌓임
+	- speed: 이동속도 / 보상 배수 (1 + bonusPercent / 100)
 	- 모양은 네발 동물 틀(quad)에 색·크기·장식을 넣어서 만듦. 앞쪽은 -Z, 바닥 가운데가 기준점
 	- seatY: 등 높이 (타는 사람이 앉는 높이)
 ]]
@@ -12,6 +15,7 @@ export type MountDef = {
 	name: string,
 	emoji: string,
 	price: number,
+	bonusPercent: number,
 	speed: number,
 	style: { [string]: any },
 }
@@ -27,7 +31,8 @@ Mounts.LIST = {
 		name = "조랑말",
 		emoji = "🐴",
 		price = 50000,
-		speed = 1.25,
+		bonusPercent = 5,
+		speed = 1.05,
 		style = { body = RGB(150, 95, 55), mane = RGB(60, 40, 25), legH = 2.2, bodyH = 1.8, bodyW = 1.8, bodyL = 4.2, neck = true, tail = RGB(60, 40, 25) },
 	},
 	{
@@ -35,7 +40,8 @@ Mounts.LIST = {
 		name = "사자",
 		emoji = "🦁",
 		price = 150000,
-		speed = 1.35,
+		bonusPercent = 10,
+		speed = 1.10,
 		style = { body = RGB(220, 170, 80), maneBall = RGB(150, 85, 35), legH = 1.8, bodyH = 2, bodyW = 2.2, bodyL = 4.6, tail = RGB(150, 85, 35) },
 	},
 	{
@@ -43,7 +49,8 @@ Mounts.LIST = {
 		name = "호랑이",
 		emoji = "🐯",
 		price = 250000,
-		speed = 1.45,
+		bonusPercent = 15,
+		speed = 1.15,
 		style = { body = RGB(240, 140, 40), stripes = RGB(30, 25, 20), legH = 1.8, bodyH = 2, bodyW = 2.2, bodyL = 4.8, tail = RGB(240, 140, 40) },
 	},
 	{
@@ -51,7 +58,8 @@ Mounts.LIST = {
 		name = "유니콘",
 		emoji = "🦄",
 		price = 500000,
-		speed = 1.55,
+		bonusPercent = 20,
+		speed = 1.20,
 		style = { body = RGB(250, 250, 255), mane = RGB(255, 120, 200), horn = RGB(255, 215, 80), legH = 2.4, bodyH = 1.8, bodyW = 1.8, bodyL = 4.4, neck = true, tail = RGB(160, 120, 255), sparkle = true },
 	},
 	{
@@ -59,7 +67,8 @@ Mounts.LIST = {
 		name = "공룡",
 		emoji = "🦖",
 		price = 1000000,
-		speed = 1.65,
+		bonusPercent = 25,
+		speed = 1.25,
 		style = { body = RGB(80, 160, 70), spikes = RGB(240, 200, 60), legH = 2.4, bodyH = 2.6, bodyW = 2.6, bodyL = 5.4, bigHead = true, tail = RGB(80, 160, 70), longTail = true },
 	},
 	{
@@ -67,7 +76,8 @@ Mounts.LIST = {
 		name = "드래곤",
 		emoji = "🐉",
 		price = 2000000,
-		speed = 1.8,
+		bonusPercent = 30,
+		speed = 1.30,
 		style = { body = RGB(200, 40, 40), spikes = RGB(255, 200, 60), wings = RGB(120, 20, 30), horn = RGB(255, 200, 60), legH = 2.4, bodyH = 2.4, bodyW = 2.4, bodyL = 5.6, neck = true, tail = RGB(200, 40, 40), longTail = true, fire = true },
 	},
 } :: { MountDef }
@@ -82,6 +92,20 @@ function Mounts.get(id: string?): MountDef?
 		return nil
 	end
 	return Mounts.byId[id]
+end
+
+-- 지금 타고 있는 탈것의 속도·코인·경험치 배수 (안 탔으면 1)
+function Mounts.bonusMultiplier(player: Player): number
+	local id = player:GetAttribute("Mount")
+	local def = if type(id) == "string" then Mounts.get(id) else nil
+	return if def then def.speed else 1
+end
+
+-- 지금 타고 있는 탈것의 보너스 % (안 탔으면 0)
+function Mounts.bonusPercentOf(player: Player): number
+	local id = player:GetAttribute("Mount")
+	local def = if type(id) == "string" then Mounts.get(id) else nil
+	return if def then def.bonusPercent else 0
 end
 
 function Mounts.seatY(def: MountDef): number

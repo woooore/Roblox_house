@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Mounts = require(ReplicatedStorage.Shared.Mounts)
 local Util = require(ReplicatedStorage.Shared.Util)
 
@@ -113,7 +114,7 @@ function MountPanel.start()
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(1, 1)
 	panel.Position = UDim2.new(1, -12, 1, -16)
-	panel.Size = UDim2.fromOffset(400, 430)
+	panel.Size = UDim2.fromOffset(440, 430)
 	panel.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
 	panel.BackgroundTransparency = 0.05
 	panel.Visible = false
@@ -123,16 +124,16 @@ function MountPanel.start()
 	label(panel, {
 		Position = UDim2.fromOffset(16, 8),
 		Size = UDim2.new(1, -70, 0, 32),
-		TextSize = 20,
-		Text = "🦁 탈것 (타면 빨라져요!)",
+		TextSize = 19,
+		Text = "🦁 탈것 (코인 구매 · 속도/코인/XP UP!)",
 	})
 	label(panel, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 16, 1, -8),
 		Size = UDim2.new(1, -32, 0, 20),
-		TextSize = 13,
+		TextSize = 12,
 		TextColor3 = Color3.fromRGB(190, 190, 200),
-		Text = "V키: 타기/내리기 · 한 번 사면 계속 내 것 · 숨으면 자동으로 내려요",
+		Text = "마트 탈것 코너·여기서 코인 구매 · V키: 타기/내리기 · 숨으면 내림",
 	})
 
 	local close = Instance.new("TextButton")
@@ -179,7 +180,7 @@ function MountPanel.start()
 			Size = UDim2.new(1, -130, 0, 18),
 			TextSize = 13,
 			TextColor3 = Color3.fromRGB(255, 220, 120),
-			Text = string.format("💰 %s · 속도 x%.2f", Util.formatNumber(def.price), def.speed),
+			Text = string.format("💰 %s %s · 속도·코인·XP +%d%%", Util.formatNumber(def.price), Config.CURRENCY_NAME, def.bonusPercent),
 		})
 		local action = Instance.new("TextButton")
 		action.AnchorPoint = Vector2.new(1, 0.5)

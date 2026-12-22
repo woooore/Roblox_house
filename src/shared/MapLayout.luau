@@ -70,9 +70,9 @@ MapLayout.PLOTS = {
 	{ x = AVENUE_X + PLOT_OFFSET, z = 33, fx = -1, fz = 0 },
 } :: { PlotSpot }
 
--- 마을 한가운데 큰 마트 1곳 (예전 마트 2개 합친 크기)
+-- 마을 한가운데 큰 마트 1곳 (가구 컨베이어 + 남쪽 🦁 탈것 코너)
 MapLayout.MARTS = {
-	{ id = "sushi", name = "🍣 회전 가구 마트", x = 0, z = 0, sizeX = 150, sizeZ = 80 },
+	{ id = "sushi", name = "🍣 회전 가구 · 🦁 탈것 마트", x = 0, z = 0, sizeX = 150, sizeZ = 96 },
 } :: { Mart }
 
 -- 미니맵에 그릴 범위

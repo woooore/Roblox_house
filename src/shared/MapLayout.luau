@@ -75,6 +75,9 @@ MapLayout.MARTS = {
 	{ id = "sushi", name = "🍣 회전 가구 · 🦁 탈것 마트", x = 0, z = 0, sizeX = 150, sizeZ = 96 },
 } :: { Mart }
 
+-- 💵 가구 판매소 (마트 동쪽 옆 빈터)
+MapLayout.SELL_SHOP = { x = 106, z = 0, sizeX = 36, sizeZ = 30 }
+
 -- 🦆 비밀 장소 (이스터에그). 미니맵에는 일부러 안 그림
 MapLayout.SECRET = { x = -225, z = -140 }
 

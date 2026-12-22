@@ -61,6 +61,7 @@ Config.DAY_LENGTH_MINUTES = 12
 Config.NIGHT_INCOME_MULT = 1.5
 
 -- 물약 (유료 상품)
+Config.SELL_RATE = 0.7 -- 💵 판매소: 원래 가격의 70%
 Config.EGG_REWARD = 5000 -- 🦆 이스터에그 보상 코인 (계정당 한 번)
 Config.POTION_SECONDS = 60
 Config.SPEED_POTION_MULT = 1.5
@@ -82,6 +83,10 @@ end
 function Config.speedFactor(weight: number): number
 	local factor = 1 - weight * Config.WEIGHT_SLOWDOWN
 	return math.clamp(factor, Config.MIN_SPEED_FACTOR, 1)
+end
+
+function Config.sellPrice(price: number): number
+	return math.floor(price * Config.SELL_RATE + 0.5)
 end
 
 function Config.stealHoldDuration(weight: number): number

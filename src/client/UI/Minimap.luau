@@ -103,6 +103,10 @@ function Minimap.start()
 		icon(frame, "🍣 마트", 13, 4)
 	end
 
+	-- 가구 판매소
+	local shop = MapLayout.SELL_SHOP
+	icon(box(map, shop.x, shop.z, shop.sizeX, shop.sizeZ, Color3.fromRGB(60, 170, 90), 3), "💵", 12, 4)
+
 	-- 집터
 	local plotFrames: { [number]: Frame } = {}
 	local plotIcons: { [number]: TextLabel } = {}

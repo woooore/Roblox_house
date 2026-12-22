@@ -114,6 +114,10 @@ local function isBlocked(x: number, z: number, margin: number, plotMargin: numbe
 			return true
 		end
 	end
+	local shop = MapLayout.SELL_SHOP
+	if math.abs(x - shop.x) < shop.sizeX / 2 + margin and math.abs(z - shop.z) < shop.sizeZ / 2 + margin then
+		return true
+	end
 	-- 비밀 장소 (나무는 따로 둘러 심음)
 	if math.abs(x - MapLayout.SECRET.x) < 15 and math.abs(z - MapLayout.SECRET.z) < 15 then
 		return true

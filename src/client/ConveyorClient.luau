@@ -107,7 +107,7 @@ function ConveyorClient.start()
 		local price = Conveyor.priceAt(slotIndex, now)
 		local sale = Conveyor.isSale(slotIndex, now)
 		local isNew = Conveyor.isNew(slotIndex, now)
-		slot.badge.Text = if sale then "🔥 30% 할인!" elseif isNew then "🆕 신상" else ""
+		slot.badge.Text = if sale then string.format("🔥 %d%% 할인!", math.floor(Conveyor.SALE_DISCOUNT * 100 + 0.5)) elseif isNew then "🆕 신상" else ""
 		slot.priceLabel.Text = if sale
 			then string.format("%s → %s", Util.formatNumber(def.price), Util.formatNumber(price))
 			else string.format("%s %s", Util.formatNumber(price), Config.CURRENCY_NAME)

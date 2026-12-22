@@ -2,7 +2,8 @@
 	IntrusionService: 남의 집 침입 → 돈 벌기 / 잡히면 뺏김.
 
 	규칙 (docs/기획서.md 3-3):
-	- 남의 집 **건물 안**에 있으면 (마당은 안 됨) 초당 (레벨 × 100) 코인이 "임시 금액"으로 쌓임
+	- 남의 집 **건물 안**에 있거나, 마당에 있는 남의 가구(수영장·옷장 등)에 **숨어 있으면** 초당 (레벨 × 100) 코인이 "임시 금액"으로 쌓임
+	  · 마당에 그냥 서 있는 건 안 됨. 마당 가구에서 나온 뒤에는 집터 밖까지 나가야 확정 (그 전에 잡힐 수 있음)
 	- 영역 밖으로 무사히 나가면 임시 금액이 내 돈으로 확정 + 경험치
 	- 집주인 몸에 닿으면 잡힘 → 임시 금액은 집주인에게, 도둑은 대문 밖으로 쫓겨남
 	- 숨어있는 동안(Hidden Attribute)은 닿아도 안 잡힘 → 가구를 조사해서 꺼내야 함 (M3)
@@ -32,6 +33,8 @@ type State = {
 	plot: PlotService.Plot?, -- 침입 중인 집 (아니면 nil)
 	pending: number,
 	pendingXp: number,
+	yard: boolean, -- 마당 가구에 숨어서 시작된 침입인지 (집터 밖으로 나가야 끝남)
+	entered: boolean, -- 이번 침입에서 건물 안에 들어간 적 있는지 (알림벨용)
 	homeNoticeAt: number, -- "집주인이 있어요" 알림을 마지막으로 띄운 시각
 	cooldowns: { [number]: number }, -- [plotIndex] = 재입장 가능 시각
 }
@@ -46,7 +49,7 @@ local notify: (player: Player, message: string, kind: string?) -> () = function(
 local function getState(player: Player): State
 	local state = states[player]
 	if not state then
-		state = { plot = nil, pending = 0, pendingXp = 0, homeNoticeAt = -math.huge, cooldowns = {} }
+		state = { plot = nil, pending = 0, pendingXp = 0, yard = false, entered = false, homeNoticeAt = -math.huge, cooldowns = {} }
 		states[player] = state
 	end
 	return state
@@ -68,6 +71,8 @@ local function setIntruding(player: Player, state: State, plot: PlotService.Plot
 	state.plot = plot
 	state.pending = 0
 	state.pendingXp = 0
+	state.yard = false
+	state.entered = false
 	player:SetAttribute("PendingMoney", 0)
 	player:SetAttribute("PendingXp", 0)
 	player:SetAttribute("OwnerHome", nil)
@@ -140,14 +145,18 @@ local function tickPlayer(player: Player, dt: number)
 
 	local plot = PlotService.getPlotAt(root.Position)
 	local owner = plot and plot.owner
-	-- 마당이 아니라 집 건물 안에 들어가야 침입
-	local inside = plot ~= nil and HouseStages.isInside(plot.model:GetAttribute("HouseStage") or 0, plot.cframe, root.Position)
-	local intrudingPlot = if plot and owner and owner ~= player and inside then plot else nil
+	-- 침입 = 건물 안에 있거나, 마당 가구에 숨어 있거나, 마당 가구에서 나와 아직 집터를 못 벗어남
+	local hidden = player:GetAttribute("Hidden") == true
+	local inBuilding = plot ~= nil and HouseStages.isInside(plot.model:GetAttribute("HouseStage") or 0, plot.cframe, root.Position)
+	local escaping = plot ~= nil and state.plot == plot and state.yard
+	local intrudingPlot = if plot and owner and owner ~= player and (inBuilding or hidden or escaping) then plot else nil
 
 	-- 쿨다운 중인 집이면 대문 밖으로 밀어냄
 	if intrudingPlot then
 		local readyAt = state.cooldowns[intrudingPlot.index]
-		if readyAt and os.clock() < readyAt then
+		if readyAt and os.clock() < readyAt and not inBuilding then
+			intrudingPlot = nil -- 마당 가구에 숨은 건 밀어내진 않고, 쿨다운이 끝날 때까지 안 쌓이기만 함
+		elseif readyAt and os.clock() < readyAt then
 			player.Character:PivotTo(PlotService.getOutsideCFrame(intrudingPlot))
 			notify(player, string.format("%d초 뒤에 다시 들어갈 수 있어요", math.ceil(readyAt - os.clock())), "info")
 			return
@@ -161,9 +170,10 @@ local function tickPlayer(player: Player, dt: number)
 		end
 		if intrudingPlot then
 			setIntruding(player, state, intrudingPlot)
-			notify(player, string.format("%s님의 집에 침입! 들키지 마세요 🤫", (owner :: Player).DisplayName), "info")
-			for _, handler in ipairs(enterHandlers) do
-				task.spawn(handler, player, intrudingPlot)
+			if inBuilding then
+				notify(player, string.format("%s님의 집에 침입! 들키지 마세요 🤫", (owner :: Player).DisplayName), "info")
+			else
+				notify(player, string.format("%s님의 물건에 숨어 있는 동안에도 코인·경험치가 쌓여요 🤫", (owner :: Player).DisplayName), "info")
 			end
 		end
 	end
@@ -172,16 +182,36 @@ local function tickPlayer(player: Player, dt: number)
 		return
 	end
 
+	if inBuilding then
+		state.yard = false
+		if not state.entered then
+			state.entered = true
+			for _, handler in ipairs(enterHandlers) do
+				task.spawn(handler, player, state.plot)
+			end
+		end
+	elseif hidden then
+		state.yard = true
+	end
+	-- 마당에 그냥 서 있는 동안에는 안 쌓임 (숨어 있거나 건물 안일 때만)
+	local earning = if inBuilding or hidden then 1 else 0
+
 	-- 돈·경험치 쌓기 (탈것 타고 있으면 보너스 % 만큼 더 빨리 쌓임)
 	local level = player:GetAttribute("Level") or 1
 	local nightMult = if Config.isNight(Lighting.ClockTime) then Config.NIGHT_INCOME_MULT else 1
 	local mountMult = Mounts.bonusMultiplier(player)
-	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * nightMult * mountMult * dt
-	-- 🔥 집주인도 집 안에 같이 있는 동안에는 경험치 2배 (숨어 있어도 적용, 마당은 해당 없음)
+	state.pending += Config.incomePerSecond(level) * Monetization.incomeMultiplier(player) * nightMult * mountMult * earning * dt
+	-- 🔥 집주인도 집 안에 같이 있는 동안에는 경험치 2배 (숨어 있어도 적용)
+	-- 마당 가구에 숨었을 때는 집주인이 집터 안 어디든 있으면 적용
 	local ownerPlayer = owner :: Player
 	local ownerRoot = getRoot(ownerPlayer)
 	local homeStage = state.plot.model:GetAttribute("HouseStage") or 0
-	local ownerHome = ownerRoot ~= nil and HouseStages.isInside(homeStage, state.plot.cframe, ownerRoot.Position)
+	local ownerHome = false
+	if ownerRoot and inBuilding then
+		ownerHome = HouseStages.isInside(homeStage, state.plot.cframe, ownerRoot.Position)
+	elseif ownerRoot and hidden then
+		ownerHome = PlotService.getPlotAt(ownerRoot.Position) == state.plot
+	end
 	local ownerMult = if ownerHome then Config.OWNER_HOME_XP_MULT else 1
 	-- 집주인이 문 앞을 들락날락해도 알림이 도배되지 않게 15초에 한 번만
 	if ownerHome and not player:GetAttribute("OwnerHome") and os.clock() - state.homeNoticeAt > 15 then
@@ -189,7 +219,7 @@ local function tickPlayer(player: Player, dt: number)
 		notify(player, string.format("🔥 집주인이 집에 있어요! 경험치 %d배 — 들키지 마세요!", Config.OWNER_HOME_XP_MULT), "level")
 	end
 	player:SetAttribute("OwnerHome", if ownerHome then true else nil)
-	state.pendingXp += Config.XP_PER_SECOND * mountMult * ownerMult * dt
+	state.pendingXp += Config.XP_PER_SECOND * mountMult * ownerMult * earning * dt
 	player:SetAttribute("PendingMoney", math.floor(state.pending))
 	player:SetAttribute("PendingXp", math.floor(state.pendingXp))
 

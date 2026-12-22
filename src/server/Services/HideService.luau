@@ -13,7 +13,10 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local FurnitureBuilder = require(ReplicatedStorage.Shared.FurnitureBuilder)
 local FurnitureService = require(script.Parent.FurnitureService)
 
 type Item = FurnitureService.Item
@@ -63,10 +66,10 @@ local function setCharacterHidden(character: Model, state: HideState, hidden: bo
 	end
 end
 
--- 가구 기준으로 바닥 높이에 서 있는 CFrame
-local function groundCFrame(position: Vector3, lookAt: Vector3): CFrame
-	local pos = Vector3.new(position.X, STAND_HEIGHT, position.Z)
-	local target = Vector3.new(lookAt.X, STAND_HEIGHT, lookAt.Z)
+-- 가구가 놓인 바닥(floorY)에 서 있는 CFrame. 2층 가구면 2층 바닥
+local function groundCFrame(position: Vector3, lookAt: Vector3, floorY: number): CFrame
+	local pos = Vector3.new(position.X, floorY + STAND_HEIGHT, position.Z)
+	local target = Vector3.new(lookAt.X, floorY + STAND_HEIGHT, lookAt.Z)
 	if (target - pos).Magnitude < 0.01 then
 		return CFrame.new(pos)
 	end
@@ -108,6 +111,7 @@ local function unhide(player: Player, ejectFrom: Vector3?)
 	end
 
 	local itemCf = item.model:GetPivot()
+	local floorY = itemCf.Position.Y - FurnitureBuilder.groundOffset(item.def)
 	local footprint = math.max(item.def.size.X, item.def.size.Z) / 2
 	local exitPos: Vector3
 	if ejectFrom then
@@ -115,11 +119,17 @@ local function unhide(player: Player, ejectFrom: Vector3?)
 		local away = (itemCf.Position - ejectFrom) * Vector3.new(1, 0, 1)
 		away = if away.Magnitude > 0.01 then away.Unit else -itemCf.LookVector
 		exitPos = itemCf.Position + away * (footprint + 3)
-		character:PivotTo(groundCFrame(exitPos, exitPos + away))
+		-- 집터 밖으로 튕겨 나가면 그대로 도망 성공이 되니까 집터 안으로 제한
+		if item.plot then
+			local localPos = item.plot.cframe:PointToObjectSpace(exitPos)
+			local limit = Config.PLOT_SIZE / 2 - 2
+			exitPos = item.plot.cframe:PointToWorldSpace(Vector3.new(math.clamp(localPos.X, -limit, limit), localPos.Y, math.clamp(localPos.Z, -limit, limit)))
+		end
+		character:PivotTo(groundCFrame(exitPos, exitPos + away, floorY))
 	else
 		-- 가구 앞쪽(-Z)으로
 		exitPos = (itemCf * CFrame.new(0, 0, -(item.def.size.Z / 2 + 2.5))).Position
-		character:PivotTo(groundCFrame(exitPos, exitPos + itemCf.LookVector))
+		character:PivotTo(groundCFrame(exitPos, exitPos + itemCf.LookVector, floorY))
 	end
 	root.Anchored = false
 end
@@ -162,7 +172,7 @@ local function hide(player: Player, item: Item)
 
 	root.Anchored = true
 	local itemPos = item.model:GetPivot().Position
-	character:PivotTo(groundCFrame(itemPos, itemPos + item.model:GetPivot().LookVector))
+	character:PivotTo(groundCFrame(itemPos, itemPos + item.model:GetPivot().LookVector, itemPos.Y - FurnitureBuilder.groundOffset(item.def)))
 	setCharacterHidden(character, state, true)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 

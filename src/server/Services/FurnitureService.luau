@@ -101,6 +101,7 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?, heavy:
 		humanoid.JumpHeight = Config.BASE_JUMP_HEIGHT * factor
 	end
 	player:SetAttribute("CarryingItem", if def then def.name else nil)
+	player:SetAttribute("CarryingSellPrice", if def then Config.sellPrice(def.price) else nil)
 	if not def then
 		player:SetAttribute("CarryingStolen", nil)
 	end
@@ -532,6 +533,23 @@ end
 
 function FurnitureService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
+end
+
+-- 들고 있는 가구를 없애고 정보를 돌려줌 (판매소에서 팔 때)
+function FurnitureService.takeCarried(player: Player): { def: FurnitureCatalog.ItemDef, stolen: boolean, ownerUserId: number? }?
+	local item = carrying[player]
+	if not item then
+		return nil
+	end
+	carrying[player] = nil
+	local result = {
+		def = item.def,
+		stolen = item.ownerUserId ~= nil and item.ownerUserId ~= player.UserId,
+		ownerUserId = item.ownerUserId,
+	}
+	destroyItem(item)
+	applySpeed(player, nil)
+	return result
 end
 
 -- 레벨·물약·탈것이 바뀌었을 때 이동속도 다시 계산 (들고 있는 가구 무게 포함)

@@ -2,7 +2,7 @@
 	HouseService: 집 단계(HouseStage)에 맞춰 건물을 짓고, 표지판에서 확장을 판매.
 
 	- 벽 + 창문 + 지붕 + 앞쪽(도로 방향)에 문 구멍, 안쪽은 칸막이벽으로 방 나누기 (HouseRooms)
-	- 2·3층은 계단으로 올라감
+	- 2·3층은 계단으로 올라감. 앞마당 쪽으로 뚫린 출구가 있고 집주인만 지나갈 수 있음 (ownerDoor)
 	- 집 앞 표지판에서 E키 꾹 → 다음 단계로 확장 (집주인만 보임)
 	- 단계·가격·경비 종류는 src/shared/HouseStages.luau
 	- 집 꾸미기(스킨): 벽·지붕·바닥 색 + 벽 스티커 (src/shared/HouseSkins.luau)
@@ -11,6 +11,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -428,6 +429,44 @@ local function seasonDecor(parent: Instance, houseCf: CFrame, stage: HouseStages
 	end
 end
 
+-- 2·3층 출구를 막는 투명한 벽. 집주인 화면에서만 통과되게 풀림 (src/client/OwnerDoorClient.luau)
+local ownerOnlyAt: { [Player]: number } = {}
+Players.PlayerRemoving:Connect(function(player)
+	ownerOnlyAt[player] = nil
+end)
+
+local function ownerDoor(parent: Instance, plot: PlotService.Plot, houseCf: CFrame, size: Vector3, offset: Vector3)
+	local door = makePart({
+		Name = "OwnerDoor",
+		Size = size,
+		CFrame = houseCf * CFrame.new(offset),
+		Color = Color3.fromRGB(255, 90, 90),
+		Transparency = 0.8,
+		CastShadow = false,
+		CanQuery = false,
+	})
+	door:SetAttribute("OwnerUserId", if plot.owner then plot.owner.UserId else 0)
+	CollectionService:AddTag(door, "OwnerDoor")
+	door.Touched:Connect(function(hit)
+		-- 닿은 게 누구의 캐릭터(또는 타고 있는 탈것)인지
+		local model = hit:FindFirstAncestorOfClass("Model")
+		local player: Player? = nil
+		while model and not player do
+			player = Players:GetPlayerFromCharacter(model)
+			model = model:FindFirstAncestorOfClass("Model")
+		end
+		if not player or player == plot.owner then
+			return
+		end
+		if os.clock() - (ownerOnlyAt[player] or -math.huge) < 2 then
+			return -- 계속 비비고 있어도 알림이 도배되지 않게
+		end
+		ownerOnlyAt[player] = os.clock()
+		notify(player, "🔒 집주인만 가능해요!", "fail")
+	end)
+	door.Parent = parent
+end
+
 local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumber: number)
 	local stage = HouseStages.get(stageNumber)
 	local w, d = stage.width, stage.depth
@@ -461,6 +500,8 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 	local left: { Opening } = {}
 	local right: { Opening } = {}
 	local ix, iz = w / 2 - t / 2, d / 2 - t / 2
+	local exits: { [number]: HouseRooms.Door } = {}
+	local exitHeight = math.min(DOOR_HEIGHT, fh - 1.6)
 	for floor = 1, stage.floors do
 		local yb = (floor - 1) * fh + winBottom
 		local hh = math.min(winH, fh - winBottom - 1)
@@ -478,6 +519,11 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 		end
 		if floor == 1 then
 			table.insert(bf, { -DOOR_WIDTH / 2 - 0.6, DOOR_WIDTH / 2 + 0.6 })
+		else
+			local exit = HouseRooms.upperExit(stage, floor)
+			exits[floor] = exit
+			table.insert(front, { u = exit.center, yb = (floor - 1) * fh, w = exit.width, h = exitHeight, glass = false })
+			table.insert(bf, { exit.center - exit.width / 2 - 0.6, exit.center + exit.width / 2 + 0.6 })
 		end
 		if floor < stage.floors then
 			-- 올라가는 계단에 가려지는 자리
@@ -499,6 +545,14 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 	trim(parent, houseCf, stage, Vector3.new(0.6, DOOR_HEIGHT, t + 0.4), Vector3.new(-DOOR_WIDTH / 2 - 0.3, DOOR_HEIGHT / 2, -d / 2))
 	trim(parent, houseCf, stage, Vector3.new(0.6, DOOR_HEIGHT, t + 0.4), Vector3.new(DOOR_WIDTH / 2 + 0.3, DOOR_HEIGHT / 2, -d / 2))
 	trim(parent, houseCf, stage, Vector3.new(DOOR_WIDTH + 1.2, 0.6, t + 0.4), Vector3.new(0, DOOR_HEIGHT + 0.3, -d / 2))
+	for floor, exit in pairs(exits) do
+		local bottom = (floor - 1) * fh
+		for _, sx in ipairs({ -1, 1 }) do
+			trim(parent, houseCf, stage, Vector3.new(0.5, exitHeight, t + 0.4), Vector3.new(exit.center + sx * (exit.width / 2 + 0.25), bottom + exitHeight / 2, -d / 2))
+		end
+		trim(parent, houseCf, stage, Vector3.new(exit.width + 1, 0.5, t + 0.4), Vector3.new(exit.center, bottom + exitHeight + 0.25, -d / 2))
+		ownerDoor(parent, plot, houseCf, Vector3.new(exit.width, exitHeight, 0.6), Vector3.new(exit.center, bottom + exitHeight / 2, -d / 2))
+	end
 	for _, cx in ipairs({ -1, 1 }) do
 		for _, cz in ipairs({ -1, 1 }) do
 			trim(parent, houseCf, stage, Vector3.new(1.4, h, 1.4), Vector3.new(cx * w / 2, h / 2, cz * d / 2))
@@ -534,27 +588,34 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 		})
 	end
 
-	-- 발코니 (2층 앞)
-	if HouseStages.hasExtra(stage, "balcony") and stage.floors >= 2 then
+	-- 발코니 (2층 출구 앞). 난간 가운데는 비워서 앞마당으로 바로 뛰어내릴 수 있음
+	local balconyExit = exits[2]
+	if HouseStages.hasExtra(stage, "balcony") and balconyExit then
 		local bw = math.min(14, w - 10)
+		local bx = balconyExit.center
 		makePart({
 			Name = "Balcony",
 			Size = Vector3.new(bw, 0.6, 4),
-			CFrame = houseCf * CFrame.new(0, fh - 0.3, -d / 2 - 2),
+			CFrame = houseCf * CFrame.new(bx, fh - 0.3, -d / 2 - 2),
 			Color = stage.trimColor,
 			Material = Enum.Material.Concrete,
 			Parent = parent,
 		})
-		trim(parent, houseCf, stage, Vector3.new(bw, 2.5, 0.3), Vector3.new(0, fh + 1.25, -d / 2 - 3.9))
-		makePart({
-			Name = "BalconyGlass",
-			Size = Vector3.new(bw - 0.4, 2, 0.15),
-			CFrame = houseCf * CFrame.new(0, fh + 1, -d / 2 - 3.9),
-			Color = Color3.fromRGB(170, 215, 245),
-			Material = Enum.Material.Glass,
-			Transparency = 0.5,
-			Parent = parent,
-		})
+		local gap = balconyExit.width
+		local railWidth = (bw - gap) / 2
+		for _, sx in ipairs({ -1, 1 }) do
+			local railX = bx + sx * (gap + railWidth) / 2
+			trim(parent, houseCf, stage, Vector3.new(railWidth, 0.3, 0.4), Vector3.new(railX, fh + 2.3, -d / 2 - 3.8))
+			makePart({
+				Name = "BalconyGlass",
+				Size = Vector3.new(railWidth, 2.2, 0.2),
+				CFrame = houseCf * CFrame.new(railX, fh + 1.1, -d / 2 - 3.8),
+				Color = Color3.fromRGB(170, 215, 245),
+				Material = Enum.Material.Glass,
+				Transparency = 0.5,
+				Parent = parent,
+			})
+		end
 	end
 
 	-- 현관 기둥 + 지붕

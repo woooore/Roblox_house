@@ -128,6 +128,30 @@ local function upperFloor(stage: HouseStages.Stage, floor: number): { Wall }
 	return walls
 end
 
+-- 2층 이상에서 앞마당 쪽으로 뚫린 출구 (집주인 전용). 안쪽 벽에 안 걸리면서 가운데에 제일 가까운 자리
+function HouseRooms.upperExit(stage: HouseStages.Stage, floor: number): Door
+	local ix, iz = stage.width / 2 - OUTER / 2, stage.depth / 2 - OUTER / 2
+	local cuts = { -ix, ix }
+	for _, w in ipairs(HouseRooms.walls(stage, floor)) do
+		if w.axis == "x" and w.from <= -iz + 0.05 then
+			table.insert(cuts, w.at)
+		end
+	end
+	table.sort(cuts)
+	local half = DOOR_WIDTH / 2
+	local best, bestDistance = 0, math.huge
+	for i = 1, #cuts - 1 do
+		local low, high = cuts[i] + half + 1, cuts[i + 1] - half - 1
+		if low <= high then
+			local center = math.clamp(0, low, high)
+			if math.abs(center) < bestDistance then
+				best, bestDistance = center, math.abs(center)
+			end
+		end
+	end
+	return { center = best, width = DOOR_WIDTH }
+end
+
 -- floor층에서 위로 올라가는 계단이 어느 쪽 벽에 있는지 (-1 = 왼쪽, 1 = 오른쪽)
 function HouseRooms.stairSide(floor: number): number
 	return if floor % 2 == 1 then -1 else 1

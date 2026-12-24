@@ -54,6 +54,7 @@ src/
    ├─ UI/MountPanel.luau   🦁 탈것 화면 (V키 타기/내리기, 앉는 동작)
    ├─ UI/Decorate.luau     🎨 집 꾸미기 화면 (색 바꾸기, 스티커 붙이기)
    ├─ ConveyorClient.luau  회전 마트 벨트 위 가구를 움직이고 구매 버튼 달기
+   ├─ OwnerDoorClient      🔒 2·3층 출구를 집주인만 통과되게
    ├─ SeasonClient         ❄️ 눈·꽃잎·낙엽·반딧불이, 전구 깜빡임
    ├─ MountAnimator        🦁 탈것 다리·꼬리·날개 움직이기 (내 화면에서만 계산)
    ├─ PromptFilter         가구 프롬프트를 나에게 해당되는 것만 보이게

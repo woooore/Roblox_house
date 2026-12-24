@@ -68,7 +68,7 @@ function SeasonClient.start()
 	folder.Parent = Workspace
 
 	local snowPart, snow = makeEmitter("Snow", Vector3.new(110, 1, 110))
-	snow.Rate = 320
+	snow.Rate = 160 -- 눈의 양 (1초에 내리는 눈송이 수)
 	snow.Lifetime = NumberRange.new(6, 8)
 	snow.Speed = NumberRange.new(7, 11)
 	snow.SpreadAngle = Vector2.new(14, 14)

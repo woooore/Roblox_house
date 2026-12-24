@@ -5,14 +5,13 @@
 	1. 마을 북서쪽 끝, 나무에 둘러싸인 돌판 위에 작은 오리가 있음 (MapLayout.SECRET)
 	2. 낮에는 그냥 장식 석상처럼 아무 반응이 없음. 밤(19시~6시)이 되면 눈만 빛남 (유일한 단서)
 	3. 밤에 돌판 위에서 점프 5번 → 한 번 뛸 때마다 "꽥!"
-	4. 오리가 거대해지면서 동전이 터지고, 계정당 딱 한 번 Config.EGG_REWARD 코인
+	4. 오리가 거대해지고, 계정당 딱 한 번 Config.EGG_REWARD 코인이 아무 안내 없이 조용히 늘어남
 
 	- 점프는 서버가 캐릭터 높이로 셈 (클라이언트가 속일 수 있는 신호는 안 씀)
-	- "선물을 준다"는 느낌이 나면 안 됨! 안내·힌트·서버 알림 없이, 플레이어가 스스로 알아낸 것처럼
+	- "선물을 준다"는 느낌이 나면 안 됨! 안내·힌트·알림·동전 연출 없이, 플레이어가 스스로 알아낸 것처럼
 	- 이미 받은 사람도 연출은 다시 볼 수 있음 (영상 찍기용). 코인은 안 줌
 ]]
 
-local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +20,6 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
-local Util = require(ReplicatedStorage.Shared.Util)
 local DataService = require(script.Parent.DataService)
 
 type Visit = {
@@ -40,7 +38,6 @@ local JUMP_TIMEOUT = 4 -- 이 시간 안에 다시 안 뛰면 처음부터 (초)
 local BIG_SCALE = 6
 local GOLD = Color3.fromRGB(255, 205, 50)
 
-local notify: (player: Player, message: string, kind: string?) -> () = function() end
 local visits: { [Player]: Visit } = {}
 local busy = false -- 거대 오리 연출 중
 
@@ -160,31 +157,12 @@ local function hop(count: number)
 	end)
 end
 
-local function spawnCoins()
-	for _ = 1, 30 do
-		local coin = makePart(folder, {
-			Name = "Coin",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.3, 1.4, 1.4),
-			CFrame = CFrame.new(center + Vector3.new(0, 9, 0)) * CFrame.Angles(math.random() * 6, math.random() * 6, 0),
-			Color = GOLD,
-			Material = Enum.Material.Neon,
-			Anchored = false,
-			CanTouch = false,
-		})
-		coin.AssemblyLinearVelocity = Vector3.new(math.random(-35, 35), math.random(50, 85), math.random(-35, 35))
-		Debris:AddItem(coin, 4) -- 충돌이 없어서 땅으로 스며들며 사라짐
-	end
-end
-
 local function reward(player: Player)
 	if DataService.markOnce(player, FLAG) then
 		DataService.addMoney(player, Config.EGG_REWARD)
 		task.spawn(DataService.save, player) -- 한 번뿐이라 바로 저장
-		-- 상을 주는 말투 대신, 우연히 알아낸 사람의 혼잣말처럼
-		notify(player, string.format("...어? 석상 안에 숨겨져 있던 %s %s이(가) 쏟아졌다?!", Util.formatNumber(Config.EGG_REWARD), Config.CURRENCY_NAME), "info")
 	end
-	-- 이미 받은 사람에게는 아무 말도 안 함
+	-- 코인이 들어왔다는 말도, 이미 받았다는 말도 안 함 → 돈이 늘어난 걸 스스로 알아채게
 end
 
 local function finale(player: Player)
@@ -201,7 +179,6 @@ local function finale(player: Player)
 		task.wait(0.04)
 	end
 	burst:Emit(150)
-	spawnCoins()
 	ping(0.5)
 	if player.Parent then
 		reward(player)
@@ -209,9 +186,6 @@ local function finale(player: Player)
 	-- 거대한 채로 통통
 	for step = 1, 90 do
 		duck:PivotTo(duckBase * CFrame.new(0, math.abs(math.sin(step / 10)) * 4, 0) * CFrame.Angles(0, step / 14, 0))
-		if step % 30 == 0 then
-			spawnCoins()
-		end
 		task.wait(0.04)
 	end
 	-- 다시 작아짐
@@ -265,9 +239,7 @@ local function checkPlayer(player: Player, night: boolean)
 	end
 end
 
-function EasterEggService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
-	notify = notifyFn
-
+function EasterEggService.init()
 	folder = Instance.new("Folder")
 	folder.Name = "OldStone" -- 이름으로 들키지 않게
 	makePart(folder, {

@@ -67,7 +67,7 @@ MonetizationService.init(notify, studioTestRemote)
 DayNightService.init()
 MountService.init(notify, mountRemote)
 PerkService.init()
-EasterEggService.init(notify)
+EasterEggService.init()
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)

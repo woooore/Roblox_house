@@ -265,9 +265,9 @@ local function dressTree(decor: Instance, leaves: BasePart, id: string, season: 
 		-- 나무 위에 쌓인 눈 + 밑동 눈 더미
 		ball(decor, "SnowCap", 7 * scale, top + Vector3.new(0, 0.9 * scale, 0), SNOW, M.Snow)
 		ball(decor, "SnowPile", 3.5, ground + Vector3.new(0, -0.9, 0) + (around(1, 2.5) - ground), SNOW, M.Snow)
-		-- 비밀 장소 나무에는 전구를 안 달음 (눈에 띄면 안 됨)
+		-- 오리를 둘러싼 나무에는 전부, 나머지 나무에는 절반쯤 전구
 		local nearSecret = (ground - Vector3.new(MapLayout.SECRET.x, 0, MapLayout.SECRET.z)).Magnitude < 20
-		if id == "christmas" and random:NextNumber() < 0.5 and not nearSecret then
+		if id == "christmas" and (random:NextNumber() < 0.5 or nearSecret) then
 			for k = 1, 6 do
 				local angle = k / 6 * math.pi * 2
 				local offset = Vector3.new(math.cos(angle) * 3.7, -1.6 + (k % 2) * 0.9, math.sin(angle) * 3.7) * scale

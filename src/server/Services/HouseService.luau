@@ -2,7 +2,7 @@
 	HouseService: 집 단계(HouseStage)에 맞춰 건물을 짓고, 표지판에서 확장을 판매.
 
 	- 벽 + 창문 + 지붕 + 앞쪽(도로 방향)에 문 구멍, 안쪽은 칸막이벽으로 방 나누기 (HouseRooms)
-	- 2·3층은 계단으로 올라감. 앞마당 쪽으로 뚫린 출구가 있고 집주인만 지나갈 수 있음 (ownerDoor)
+	- 2·3층은 계단으로 올라감. 앞쪽에 뚫린 출구 + 바깥 사다리: 들어오는 건 누구나, 나가는 건 집주인만 (ownerDoor)
 	- 집 앞 표지판에서 E키 꾹 → 다음 단계로 확장 (집주인만 보임)
 	- 단계·가격·경비 종류는 src/shared/HouseStages.luau
 	- 집 꾸미기(스킨): 벽·지붕·바닥 색 + 벽 스티커 (src/shared/HouseSkins.luau)
@@ -429,10 +429,13 @@ local function seasonDecor(parent: Instance, houseCf: CFrame, stage: HouseStages
 	end
 end
 
--- 2·3층 출구를 막는 투명한 벽. 집주인 화면에서만 통과되게 풀림 (src/client/OwnerDoorClient.luau)
+-- 2·3층 출구의 투명한 벽. 밖에서 들어오는 건 누구나, 안에서 나가는 건 집주인만
+-- 실제로 막고 풀어주는 건 각자 화면에서 (src/client/OwnerDoorClient.luau), 여기서는 안내만
 local ownerOnlyAt: { [Player]: number } = {}
+local enteringAt: { [Player]: number } = {} -- 밖에서 이 문에 닿은 마지막 시각
 Players.PlayerRemoving:Connect(function(player)
 	ownerOnlyAt[player] = nil
+	enteringAt[player] = nil
 end)
 
 local function ownerDoor(parent: Instance, plot: PlotService.Plot, houseCf: CFrame, size: Vector3, offset: Vector3)
@@ -458,11 +461,22 @@ local function ownerDoor(parent: Instance, plot: PlotService.Plot, houseCf: CFra
 		if not player or player == plot.owner then
 			return
 		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not root or not root:IsA("BasePart") then
+			return
+		end
+		if door.CFrame:PointToObjectSpace(root.Position).Z < 0 then
+			enteringAt[player] = os.clock() -- 밖에서 들어오는 중
+			return
+		end
+		if os.clock() - (enteringAt[player] or -math.huge) < 1.5 then
+			return -- 방금 들어오면서 스친 것
+		end
 		if os.clock() - (ownerOnlyAt[player] or -math.huge) < 2 then
 			return -- 계속 비비고 있어도 알림이 도배되지 않게
 		end
 		ownerOnlyAt[player] = os.clock()
-		notify(player, "🔒 집주인만 가능해요!", "fail")
+		notify(player, "🔒 여기로 나가는 건 집주인만 가능해요!", "fail")
 	end)
 	door.Parent = parent
 end
@@ -588,39 +602,63 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 		})
 	end
 
-	-- 발코니 (2층 출구 앞). 난간 가운데는 비워서 앞마당으로 바로 뛰어내릴 수 있음
-	local balconyExit = exits[2]
-	if HouseStages.hasExtra(stage, "balcony") and balconyExit then
-		local bw = math.min(14, w - 10)
-		local bx = balconyExit.center
+	-- 위층 출구 앞 발판(발코니) + 땅에서 올라오는 사다리. 2층 사다리는 오른쪽, 3층 사다리는 왼쪽
+	-- 난간은 출구 앞과 사다리 앞만 비워둠
+	for floor, exit in pairs(exits) do
+		local top = (floor - 1) * fh
+		local side = if floor % 2 == 0 then 1 else -1
+		local ladderX = side * (if HouseStages.hasExtra(stage, "pillars") then 11 else 8) -- 현관 지붕에 안 걸리게
+		local x0 = if side > 0 then exit.center - 6 else ladderX - 1.5
+		local x1 = if side > 0 then ladderX + 1.5 else exit.center + 6
 		makePart({
 			Name = "Balcony",
-			Size = Vector3.new(bw, 0.6, 4),
-			CFrame = houseCf * CFrame.new(bx, fh - 0.3, -d / 2 - 2),
+			Size = Vector3.new(x1 - x0, 0.6, 4),
+			CFrame = houseCf * CFrame.new((x0 + x1) / 2, top - 0.3, -d / 2 - 2),
 			Color = stage.trimColor,
 			Material = Enum.Material.Concrete,
 			Parent = parent,
 		})
-		local gap = balconyExit.width
-		local railWidth = (bw - gap) / 2
-		for _, sx in ipairs({ -1, 1 }) do
-			local railX = bx + sx * (gap + railWidth) / 2
-			trim(parent, houseCf, stage, Vector3.new(railWidth, 0.3, 0.4), Vector3.new(railX, fh + 2.3, -d / 2 - 3.8))
+
+		local function rail(from: number, to: number)
+			if to - from < 0.8 then
+				return
+			end
+			trim(parent, houseCf, stage, Vector3.new(to - from, 0.3, 0.4), Vector3.new((from + to) / 2, top + 2.3, -d / 2 - 3.8))
 			makePart({
 				Name = "BalconyGlass",
-				Size = Vector3.new(railWidth, 2.2, 0.2),
-				CFrame = houseCf * CFrame.new(railX, fh + 1.1, -d / 2 - 3.8),
+				Size = Vector3.new(to - from, 2.2, 0.2),
+				CFrame = houseCf * CFrame.new((from + to) / 2, top + 1.1, -d / 2 - 3.8),
 				Color = Color3.fromRGB(170, 215, 245),
 				Material = Enum.Material.Glass,
 				Transparency = 0.5,
 				Parent = parent,
 			})
 		end
+		local gaps = {
+			{ exit.center - exit.width / 2, exit.center + exit.width / 2 },
+			{ ladderX - 1.5, ladderX + 1.5 },
+		}
+		if side < 0 then
+			gaps[1], gaps[2] = gaps[2], gaps[1]
+		end
+		rail(x0, gaps[1][1])
+		rail(gaps[1][2], gaps[2][1])
+		rail(gaps[2][2], x1)
+
+		-- TrussPart 는 로블록스가 알아서 사다리처럼 타고 오르게 해줌 (크기는 2의 배수여야 함)
+		local ladderHeight = math.ceil(top / 2) * 2
+		local ladder = Instance.new("TrussPart")
+		ladder.Name = "Ladder"
+		ladder.Anchored = true
+		ladder.Size = Vector3.new(2, ladderHeight, 2)
+		ladder.CFrame = houseCf * CFrame.new(ladderX, top - ladderHeight / 2, -d / 2 - 5)
+		ladder.Color = stage.trimColor
+		ladder.Parent = parent
 	end
 
 	-- 현관 기둥 + 지붕
 	if HouseStages.hasExtra(stage, "pillars") then
-		local pillarHeight = fh
+		local pillarHeight = if stage.floors >= 2 then fh - 1.4 else fh -- 2층 발판 바로 밑에 오게
 		for _, x in ipairs({ -DOOR_WIDTH / 2 - 2, DOOR_WIDTH / 2 + 2 }) do
 			makePart({
 				Name = "Pillar",

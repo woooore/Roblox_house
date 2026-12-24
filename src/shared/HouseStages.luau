@@ -29,7 +29,7 @@ export type Stage = {
 	roofColor: Color3,
 	roofStyle: string, -- "gable" (뾰족 지붕) | "flat" (평평한 지붕)
 	windows: string, -- "small" | "big" (모던 통유리)
-	extras: { string }, -- "chimney" | "balcony" | "pillars" | "towers" | "lights"
+	extras: { string }, -- "chimney" | "pillars" | "towers" | "lights"
 	security: { string },
 }
 
@@ -172,7 +172,7 @@ local stages: { Stage } = {
 		roofColor = RGB(35, 35, 40),
 		roofStyle = "flat",
 		windows = "big",
-		extras = { "balcony", "lights" },
+		extras = { "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 8
@@ -189,7 +189,7 @@ local stages: { Stage } = {
 		roofColor = RGB(40, 50, 70),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "lights" },
+		extras = { "pillars", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 9
@@ -206,7 +206,7 @@ local stages: { Stage } = {
 		roofColor = RGB(30, 30, 40),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "chimney", "lights" },
+		extras = { "pillars", "chimney", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 10
@@ -223,7 +223,7 @@ local stages: { Stage } = {
 		roofColor = RGB(60, 95, 70),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "chimney", "lights" },
+		extras = { "pillars", "chimney", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 11
@@ -240,7 +240,7 @@ local stages: { Stage } = {
 		roofColor = RGB(70, 60, 55),
 		roofStyle = "flat",
 		windows = "big",
-		extras = { "balcony", "lights" },
+		extras = { "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 12
@@ -257,7 +257,7 @@ local stages: { Stage } = {
 		roofColor = RGB(45, 45, 55),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "chimney", "lights" },
+		extras = { "pillars", "chimney", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 13
@@ -274,7 +274,7 @@ local stages: { Stage } = {
 		roofColor = RGB(25, 25, 30),
 		roofStyle = "flat",
 		windows = "big",
-		extras = { "pillars", "balcony", "lights" },
+		extras = { "pillars", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 14
@@ -291,7 +291,7 @@ local stages: { Stage } = {
 		roofColor = RGB(120, 55, 45),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "chimney", "lights" },
+		extras = { "pillars", "chimney", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 15
@@ -308,7 +308,7 @@ local stages: { Stage } = {
 		roofColor = RGB(50, 60, 75),
 		roofStyle = "flat",
 		windows = "big",
-		extras = { "pillars", "balcony", "lights" },
+		extras = { "pillars", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 16
@@ -325,7 +325,7 @@ local stages: { Stage } = {
 		roofColor = RGB(70, 45, 45),
 		roofStyle = "flat",
 		windows = "big",
-		extras = { "pillars", "balcony", "towers", "lights" },
+		extras = { "pillars", "towers", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 17
@@ -342,7 +342,7 @@ local stages: { Stage } = {
 		roofColor = RGB(75, 45, 100),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "towers", "lights" },
+		extras = { "pillars", "towers", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 18
@@ -359,7 +359,7 @@ local stages: { Stage } = {
 		roofColor = RGB(45, 85, 165),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "towers", "lights" },
+		extras = { "pillars", "towers", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 	{ -- 19
@@ -376,7 +376,7 @@ local stages: { Stage } = {
 		roofColor = RGB(225, 170, 45),
 		roofStyle = "gable",
 		windows = "big",
-		extras = { "pillars", "balcony", "towers", "chimney", "lights" },
+		extras = { "pillars", "towers", "chimney", "lights" },
 		security = { "doorbell", "cctv", "dog" },
 	},
 }

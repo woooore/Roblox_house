@@ -10,12 +10,15 @@
 	  집을 확장하면 벽 위치가 바뀌니까 스티커는 떼어짐 (색은 유지)
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
 local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
 local HouseRooms = require(ReplicatedStorage.Shared.HouseRooms)
+local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local HouseSkins = require(ReplicatedStorage.Shared.HouseSkins)
 local DataService = require(script.Parent.DataService)
 local FurnitureService = require(script.Parent.FurnitureService)
@@ -372,6 +375,59 @@ local function towers(parent: Instance, houseCf: CFrame, stage: HouseStages.Stag
 	end
 end
 
+-- 계절 장식: 겨울엔 지붕에 눈, 크리스마스엔 처마에 깜빡이는 전구
+local LIGHT_COLORS = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 210, 70), Color3.fromRGB(80, 220, 110), Color3.fromRGB(90, 160, 255) }
+local function seasonDecor(parent: Instance, houseCf: CFrame, stage: HouseStages.Stage, w: number, d: number, top: number)
+	if Seasons.current().snow then
+		local props = {
+			Name = "RoofSnow",
+			Color = Color3.fromRGB(248, 251, 255),
+			Material = Enum.Material.Snow,
+			CanCollide = false,
+			CanQuery = false,
+		}
+		if stage.roofStyle == "gable" then
+			-- 지붕 위쪽 60%만 덮음 → 고른 지붕 색은 아래쪽에 그대로 보임
+			local roofHeight = math.max(4, d * 0.3)
+			local half = (d + 3) / 2
+			for _, sign in ipairs({ -1, 1 }) do
+				local wedge = Instance.new("WedgePart")
+				wedge.Anchored = true
+				for key, value in pairs(props) do
+					(wedge :: any)[key] = value
+				end
+				wedge.Size = Vector3.new(w + 3.2, roofHeight * 0.6, half * 0.6)
+				wedge.CFrame = houseCf * CFrame.new(0, top + roofHeight * 0.7 + 0.25, sign * half * 0.3) * CFrame.Angles(0, if sign > 0 then math.pi else 0, 0)
+				wedge.Parent = parent
+			end
+		else
+			props.Size = Vector3.new(w + 1, 0.3, d + 1)
+			props.CFrame = houseCf * CFrame.new(0, top + 1.15, 0)
+			props.Parent = parent
+			makePart(props)
+		end
+	end
+
+	if Seasons.currentId() == "christmas" then
+		local count = math.floor(w / 2.5)
+		for i = 0, count do
+			local bulb = makePart({
+				Name = "Bulb",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.6, 0.6, 0.6),
+				CFrame = houseCf * CFrame.new(-w / 2 + i * w / count, top - 0.5 - (i % 2) * 0.35, -d / 2 - 1.1),
+				Color = LIGHT_COLORS[i % #LIGHT_COLORS + 1],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+				Parent = parent,
+			})
+			CollectionService:AddTag(bulb, "TwinkleLight")
+		end
+	end
+end
+
 local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumber: number)
 	local stage = HouseStages.get(stageNumber)
 	local w, d = stage.width, stage.depth
@@ -462,6 +518,7 @@ local function buildBuilding(parent: Instance, plot: PlotService.Plot, stageNumb
 	if HouseStages.hasExtra(stage, "towers") then
 		towers(parent, houseCf, stage, w, d, h)
 	end
+	seasonDecor(parent, houseCf, stage, w, d, h)
 
 	-- 굴뚝
 	if HouseStages.hasExtra(stage, "chimney") then
@@ -836,6 +893,15 @@ end
 function HouseService.init(notifyFn: (player: Player, message: string, kind: string?) -> (), decorateRemote: RemoteEvent)
 	notify = notifyFn
 	decorateRemote.OnServerEvent:Connect(onDecorate)
+
+	-- 계절이 바뀌면 지붕 눈·전구도 바뀌게 다시 지음
+	Workspace:GetAttributeChangedSignal("Season"):Connect(function()
+		for _, plot in ipairs(PlotService.getAll()) do
+			if plot.owner and plot.model:FindFirstChild("House") then
+				HouseService.build(plot)
+			end
+		end
+	end)
 
 	for _, plot in ipairs(PlotService.getAll()) do
 		local sign = plot.model:FindFirstChild("Sign")

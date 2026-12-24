@@ -1,5 +1,5 @@
 --[[
-	TownService: 마을 꾸미기 — 도로, 차선, 가로등, 나무.
+	TownService: 마을 꾸미기 — 도로, 차선, 가로등, 나무. (계절 장식은 SeasonService)
 	배치는 src/shared/MapLayout.luau
 ]]
 
@@ -116,6 +116,10 @@ local function isBlocked(x: number, z: number, margin: number, plotMargin: numbe
 	end
 	local shop = MapLayout.SELL_SHOP
 	if math.abs(x - shop.x) < shop.sizeX / 2 + margin and math.abs(z - shop.z) < shop.sizeZ / 2 + margin then
+		return true
+	end
+	local plaza = MapLayout.PLAZA
+	if math.abs(x - plaza.x) < plaza.sizeX / 2 + margin and math.abs(z - plaza.z) < plaza.sizeZ / 2 + margin then
 		return true
 	end
 	-- 비밀 장소 (나무는 따로 둘러 심음)

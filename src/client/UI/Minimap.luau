@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
 
 local player = Players.LocalPlayer
@@ -106,6 +107,17 @@ function Minimap.start()
 	-- 가구 판매소
 	local shop = MapLayout.SELL_SHOP
 	icon(box(map, shop.x, shop.z, shop.sizeX, shop.sizeZ, Color3.fromRGB(60, 170, 90), 3), "💵", 12, 4)
+
+	-- 계절 광장 + 땅 색
+	local plaza = MapLayout.PLAZA
+	local plazaIcon = icon(box(map, plaza.x, plaza.z, plaza.sizeX, plaza.sizeZ, Color3.fromRGB(120, 150, 190), 3), "", 16, 4)
+	local function refreshSeason()
+		local season = Seasons.current()
+		plazaIcon.Text = season.icon
+		map.BackgroundColor3 = season.ground:Lerp(Color3.new(0, 0, 0), 0.12)
+	end
+	refreshSeason()
+	Workspace:GetAttributeChangedSignal("Season"):Connect(refreshSeason)
 
 	-- 집터
 	local plotFrames: { [number]: Frame } = {}

@@ -9,6 +9,7 @@ local Services = script.Services
 local DataService = require(Services.DataService)
 local PlotService = require(Services.PlotService)
 local TownService = require(Services.TownService)
+local SeasonService = require(Services.SeasonService)
 local FurnitureService = require(Services.FurnitureService)
 local MarketService = require(Services.MarketService)
 local IntrusionService = require(Services.IntrusionService)
@@ -57,6 +58,7 @@ FurnitureService.init(notify, dropRemote, tintRemote)
 HideService.init(notify, exitHideRemote) -- loadPlot 전에 초기화해야 가구에 숨기 프롬프트가 붙음
 MarketService.init(notify, buyRemote)
 SellService.init(notify)
+SeasonService.init() -- 마을·집터·판매소가 다 지어진 뒤에
 IntrusionService.init(notify)
 HouseService.init(notify, decorateRemote)
 SecurityService.init(notify, cctvRemote)

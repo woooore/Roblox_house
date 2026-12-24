@@ -67,6 +67,9 @@ Config.POTION_SECONDS = 60
 Config.SPEED_POTION_MULT = 1.5
 
 Config.STUDIO_GRANT_ALL_PASSES = false
+-- 계절 미리 보기 (Studio 에서만 적용. "" 이면 실제 날짜대로)
+-- "spring" 봄 | "summer" 여름 | "autumn" 가을 | "winter" 겨울 | "christmas" 크리스마스
+Config.SEASON_TEST = ""
 -- 테스트용: Studio 에서 플레이할 때만 코인 무제한 (돈이 줄지 않음). 실제 서버에는 영향 없음
 -- 다 테스트하면 false 로 바꾸기
 Config.STUDIO_UNLIMITED_MONEY = true

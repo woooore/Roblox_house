@@ -68,6 +68,9 @@ local function hasUnlimitedMoney(): boolean
 end
 
 local function syncAttributes(player: Player, data: PlayerData)
+	if typeof(player) ~= "Instance" then
+		return -- 테스트용 가짜 집주인 (TestHouseService)
+	end
 	player:SetAttribute("UnlimitedMoney", if hasUnlimitedMoney() then true else nil)
 	player:SetAttribute("Money", data.Money)
 	player:SetAttribute("Level", data.Level)
@@ -188,6 +191,15 @@ function DataService.load(player: Player)
 		player:SetAttribute(key, true)
 	end
 	player:SetAttribute("DataLoaded", true)
+end
+
+-- 테스트용 가짜 집주인의 데이터 (저장 안 함)
+function DataService.loadTest(owner: any, values: { [string]: any })
+	local data = defaultData()
+	for key, value in pairs(values) do
+		(data :: any)[key] = value
+	end
+	profiles[owner] = { data = data, canSave = false }
 end
 
 -- 저장. 성공했거나 저장이 꺼진 상태(Studio 등)면 true, 실패하면 false

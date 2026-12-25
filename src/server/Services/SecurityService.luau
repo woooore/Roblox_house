@@ -19,6 +19,7 @@ local PlotService = require(script.Parent.PlotService)
 local HouseService = require(script.Parent.HouseService)
 local IntrusionService = require(script.Parent.IntrusionService)
 local HideService = require(script.Parent.HideService)
+local TestHouseService = require(script.Parent.TestHouseService)
 
 type Dog = {
 	model: Model,
@@ -50,7 +51,8 @@ local function cctvPing(owner: Player, thief: Player)
 	end
 	lastCctv[thief] = os.clock()
 	local hiding = HideService.isHiding(thief)
-	cctvRemote:FireClient(owner, target, Config.CCTV_SHOW_TIME)
+	-- 테스트용 이웃집이면 집주인 화면이 없으니까, 어떻게 보이는지 도둑(테스트하는 사람)에게 대신 보여줌
+	cctvRemote:FireClient(if TestHouseService.isNeighbor(owner) then thief else owner, target, Config.CCTV_SHOW_TIME)
 	notify(
 		owner,
 		string.format("📹 CCTV: %s님 %s", thief.DisplayName, if hiding then "숨어 있는 곳 포착!" else "위치 포착!"),

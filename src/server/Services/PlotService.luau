@@ -142,9 +142,10 @@ function PlotService.init()
 	end
 end
 
-function PlotService.assign(player: Player): Plot?
+-- index 를 주면 그 집터만 (테스트용 이웃집)
+function PlotService.assign(player: Player, index: number?): Plot?
 	for _, plot in ipairs(plots) do
-		if plot.owner == nil then
+		if plot.owner == nil and (index == nil or plot.index == index) then
 			plot.owner = player
 			player:SetAttribute("PlotIndex", plot.index)
 			refreshVisuals(plot)

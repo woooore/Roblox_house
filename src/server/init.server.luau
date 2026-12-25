@@ -23,6 +23,7 @@ local MountService = require(Services.MountService)
 local SellService = require(Services.SellService)
 local PerkService = require(Services.PerkService)
 local EasterEggService = require(Services.EasterEggService)
+local TestHouseService = require(Services.TestHouseService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -48,6 +49,11 @@ remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
 local function notify(player: Player, message: string, kind: string?)
+	if TestHouseService.isNeighbor(player) then
+		-- 테스트용 이웃집: 집주인이 받을 알림을 테스트하는 사람에게 보여줌
+		notifyRemote:FireAllClients("👀 [집주인 화면] " .. message, "info")
+		return
+	end
 	notifyRemote:FireClient(player, message, kind or "info")
 end
 
@@ -68,6 +74,7 @@ DayNightService.init()
 MountService.init(notify, mountRemote)
 PerkService.init()
 EasterEggService.init()
+TestHouseService.init() -- 플레이어가 집터를 받기 전에 (Studio 에서만)
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)

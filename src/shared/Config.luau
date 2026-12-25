@@ -67,6 +67,8 @@ Config.POTION_SECONDS = 60
 Config.SPEED_POTION_MULT = 1.5
 
 Config.STUDIO_GRANT_ALL_PASSES = false
+-- 혼자 테스트용 이웃집: 내 집 옆에 가구·경비견·CCTV 가 있는 15단계 집이 생김 (Studio 에서만. 실제 서버에는 안 나옴)
+Config.TEST_HOUSE = true
 -- 계절 미리 보기 (Studio 에서만 적용. "" 이면 실제 날짜대로)
 -- "spring" 봄 | "summer" 여름 | "autumn" 가을 | "winter" 겨울 | "christmas" 크리스마스
 Config.SEASON_TEST = ""

@@ -3,16 +3,21 @@
 
 	- 데이터는 서버에만 있고, 클라이언트는 플레이어 Attribute(Money, Level, Xp)로 값을 봄.
 	- Studio에서 API 접근이 꺼져 있으면 저장 없이 기본값으로 플레이 (경고만 출력).
-	- 불러오기에 실패한 플레이어는 저장하지 않음 (기존 데이터를 기본값으로 덮어쓰는 사고 방지).
+	- 불러오기에 실패하면 저장하지 않음 (기존 데이터를 기본값으로 덮어쓰는 사고 방지).
+	  실제 서버에서는 저장 안 되는 채로 놀거나 결제하지 않게 내보냄 → 다시 들어오면 됨.
+	- 데이터 자물쇠(Lock): 한 번에 한 서버만 저장할 수 있음.
+	  서버를 빨리 옮겨 다닐 때 옛날 기록을 읽어서 돈·가구가 사라지거나 복사되는 것을 막음.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
+local Languages = require(ReplicatedStorage.Shared.Languages)
 
 export type PlayerData = {
 	Money: number,
@@ -33,12 +38,16 @@ export type PlayerData = {
 type Profile = {
 	data: PlayerData,
 	canSave: boolean,
+	released: boolean?, -- 나가는 중 (저장하면서 자물쇠를 풂)
 }
 
 local DataService = {}
 
 local profiles: { [Player]: Profile } = {}
 local store: DataStore? = nil
+
+local SERVER_ID = HttpService:GenerateGUID(false) -- 자물쇠에 적는 이 서버의 이름
+local LOCK_TRIES, LOCK_WAIT = 8, 3 -- 다른 서버가 아직 저장 중이면 3초씩 8번까지 기다리고, 그래도 안 풀리면 넘겨받음
 
 local function defaultData(): PlayerData
 	return {
@@ -56,6 +65,12 @@ local function defaultData(): PlayerData
 		ProcessedReceipts = {},
 		HouseLook = { wall = "", roof = "", floor = "", stickers = {} },
 	}
+end
+
+-- 내보내기 (이 안내는 클라이언트 번역이 안 닿는 화면이라 서버에서 번역)
+local function kick(player: Player, message: string)
+	local language = Languages.fromLocale(player.LocaleId)
+	player:Kick(if language == "ko" then message else Languages.translator(language)(message))
 end
 
 local function keyFor(player: Player): string
@@ -113,7 +128,7 @@ end
 
 function DataService.init()
 	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore(Config.DATASTORE_NAME)
+		return DataStoreService:GetDataStore(Config.DATASTORE_NAME .. (if RunService:IsStudio() then "_Studio" else ""))
 	end)
 	if ok then
 		store = result
@@ -130,40 +145,63 @@ function DataService.init()
 			end
 		end
 	end)
+	-- 서버 종료 시 저장은 init.server.luau 에서 (가구 정리까지 끝낸 뒤 release)
+end
 
-	-- 서버 종료 시 전원 저장
-	game:BindToClose(function()
-		local pending = 0
-		for player in pairs(profiles) do
-			pending += 1
-			task.spawn(function()
-				DataService.save(player)
-				pending -= 1
-			end)
-		end
-		local started = os.clock()
-		while pending > 0 and os.clock() - started < 25 do
-			task.wait(0.1)
-		end
+-- 자물쇠를 잠그면서 읽기. 다른 서버가 쓰는 중이면 locked = true
+local function readAndLock(player: Player, force: boolean): (boolean, any, boolean)
+	local locked = false
+	local ok, result = withRetries(function()
+		return (store :: DataStore):UpdateAsync(keyFor(player), function(old)
+			local value = if type(old) == "table" then old else {}
+			local lock = value.Lock
+			locked = not force and type(lock) == "table" and lock.id ~= SERVER_ID and os.time() - (lock.time or 0) < Config.LOCK_SECONDS
+			if locked then
+				return nil -- 아무것도 안 바꿈
+			end
+			value.Lock = { id = SERVER_ID, time = os.time() }
+			return value, { player.UserId }
+		end)
+	end, 3)
+	return ok, result, locked
+end
+
+-- 불러오는 사이에 나간 플레이어의 자물쇠 풀기
+local function unlock(player: Player)
+	pcall(function()
+		(store :: DataStore):UpdateAsync(keyFor(player), function(old)
+			if type(old) ~= "table" or type(old.Lock) ~= "table" or old.Lock.id ~= SERVER_ID then
+				return nil
+			end
+			old.Lock = nil
+			return old, { player.UserId }
+		end)
 	end)
 end
 
--- 데이터를 불러와서 캐시에 넣음 (yield 함)
+-- 데이터를 불러와서 캐시에 넣음 (yield 함). 실패하면 profile 이 안 만들어짐
 function DataService.load(player: Player)
 	local data = defaultData()
 	local canSave = false
 
 	if store then
-		local ok, result = withRetries(function()
-			return (store :: DataStore):GetAsync(keyFor(player))
-		end, 3)
+		local ok, result, locked = readAndLock(player, false)
+		for attempt = 1, LOCK_TRIES do
+			if not ok or not locked or player.Parent == nil then
+				break
+			end
+			task.wait(LOCK_WAIT)
+			ok, result, locked = readAndLock(player, attempt == LOCK_TRIES)
+		end
 
 		if ok then
 			canSave = true
 			if type(result) == "table" then
 				-- 새로 추가된 항목은 기본값으로 채움
 				for key, value in pairs(result) do
-					(data :: any)[key] = value
+					if key ~= "Lock" then
+						(data :: any)[key] = value
+					end
 				end
 				-- 옛날(5단계 시절) 집 단계 → 지금 단계 체계로 변환
 				local version = result.HouseVersion or 1
@@ -182,7 +220,15 @@ function DataService.load(player: Player)
 	end
 
 	if player.Parent == nil then
+		if canSave then
+			unlock(player)
+		end
 		return -- 불러오는 사이에 나감
+	end
+	if not canSave and not RunService:IsStudio() then
+		-- 이대로 놀면 전부 저장이 안 되므로 내보냄 (기존 기록은 그대로 있음)
+		kick(player, "저장된 기록을 불러오지 못했어요. 다시 들어와 주세요!")
+		return
 	end
 
 	profiles[player] = { data = data, canSave = canSave }
@@ -209,20 +255,49 @@ function DataService.save(player: Player): boolean
 		return false
 	end
 	if not profile.canSave or not store then
-		return true
+		return RunService:IsStudio() -- 실제 서버에서 저장이 안 되는 상태는 "실패"
 	end
+	local stolenLock = false
 	local ok, err = withRetries(function()
-		(store :: DataStore):SetAsync(keyFor(player), profile.data, { player.UserId })
+		(store :: DataStore):UpdateAsync(keyFor(player), function(old)
+			local lock = type(old) == "table" and old.Lock
+			stolenLock = type(lock) ~= "table" or lock.id ~= SERVER_ID -- 불러올 때 잠갔으니 내 자물쇠가 있어야 정상
+			if stolenLock then
+				return nil -- 다른 서버가 넘겨받음 → 그쪽 기록을 덮어쓰지 않음
+			end
+			local value: any = table.clone(profile.data)
+			value.Lock = if profile.released then nil else { id = SERVER_ID, time = os.time() }
+			return value, { player.UserId }
+		end)
 		return true
 	end, 3)
 	if not ok then
 		warn("[DataService] 저장 실패:", player.Name, err)
 		return false
 	end
+	if stolenLock then
+		warn("[DataService] 다른 서버에서 접속 중이라 저장하지 않음:", player.Name)
+		profile.canSave = false
+		if player.Parent then
+			kick(player, "다른 서버에서 접속했어요.")
+		end
+		return false
+	end
 	return true
 end
 
+-- 실제로 저장할 수 있는 상태인지 (결제 지급 전에 확인)
+function DataService.canPersist(player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and not profile.released and (profile.canSave or RunService:IsStudio())
+end
+
 function DataService.release(player: Player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	profile.released = true
 	DataService.save(player)
 	profiles[player] = nil
 end

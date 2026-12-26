@@ -7,7 +7,7 @@ local Config = {}
 
 -- 화폐
 Config.CURRENCY_NAME = "코인"
-Config.STARTING_MONEY = 1000
+Config.STARTING_MONEY = 3000
 
 -- 집(플롯)
 -- 집터 위치/개수는 MapLayout.luau (12곳 = 서버 최대 인원)
@@ -34,6 +34,8 @@ Config.BUMP_DISTANCE = 4 -- 들고 있는 사람과 이 거리 안으로 부딪�
 Config.BUMP_IMMUNITY = 3 -- 물건을 든 직후 이 시간 동안은 부딪혀도 안 떨어뜨림
 Config.REPICKUP_COOLDOWN = 2 -- 떨어뜨린 사람은 이 시간 동안 못 주움 (부딪힌 사람에게 기회)
 Config.DROPPED_DESPAWN = 300 -- 길바닥에 떨어진 가구는 5분 뒤 사라짐
+
+Config.MAX_FURNITURE = 120 -- 한 집에 놓을 수 있는 가구 수 (너무 많으면 휴대폰에서 느려짐)
 
 -- 가구 훔치기
 Config.STEAL_HOLD_BASE = 0.6 -- 훔치기 키를 꾹 눌러야 하는 기본 시간 (초)
@@ -76,11 +78,14 @@ Config.TEST_LANGUAGE = ""
 -- "spring" 봄 | "summer" 여름 | "autumn" 가을 | "winter" 겨울 | "christmas" 크리스마스
 Config.SEASON_TEST = ""
 -- 테스트용: Studio 에서 플레이할 때만 코인 무제한 (돈이 줄지 않음). 실제 서버에는 영향 없음
--- 다 테스트하면 false 로 바꾸기
-Config.STUDIO_UNLIMITED_MONEY = true
+-- 돈 걱정 없이 테스트하고 싶을 때만 true (출시 확인은 false 로: 시작 코인부터 실제와 똑같이)
+Config.STUDIO_UNLIMITED_MONEY = false
 
 -- 저장
-Config.DATASTORE_NAME = "PlayerData_v1"
+-- 저장소 이름. Studio 에서는 뒤에 "_Studio" 가 붙어서 테스트 기록이 실제 게임에 안 섞임
+-- (주의) 출시한 뒤에 이 이름을 바꾸면 모든 플레이어의 기록이 처음부터 시작됨!
+Config.DATASTORE_NAME = "StealHome_v1"
+Config.LOCK_SECONDS = 300 -- 다른 서버가 이 시간 안에 저장한 적이 있으면 "아직 사용 중"으로 봄 (자동 저장 간격보다 길게)
 Config.AUTOSAVE_INTERVAL = 120 -- 초
 
 function Config.incomePerSecond(level: number): number

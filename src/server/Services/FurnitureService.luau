@@ -286,6 +286,42 @@ local function startCarry(player: Player, item: Item): boolean
 	return true
 end
 
+-- 이 집에 놓인 가구 수
+local function countPlaced(plot: PlotService.Plot): number
+	local count = 0
+	for _, item in pairs(items) do
+		if item.state == "placed" and item.plot == plot then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- 들고 있거나 떨어진 가구를 주인 집 마당에 돌려놓음 (주인이 나가거나 서버가 닫힐 때). 주인이 없으면 false
+local function returnHome(item: Item): boolean
+	local owner = if item.ownerUserId then Players:GetPlayerByUserId(item.ownerUserId) else nil
+	local plot = owner and PlotService.getPlotOf(owner)
+	if not plot then
+		return false
+	end
+	local carrier = item.carrier
+	if carrier then
+		carrying[carrier] = nil
+		if carrier.Parent then
+			applySpeed(carrier, nil)
+		end
+	end
+	disconnectAll(item)
+	local weld = item.model.PrimaryPart and item.model.PrimaryPart:FindFirstChild("CarryWeld")
+	if weld then
+		weld:Destroy()
+	end
+	setStolenMark(item, false)
+	local footprint = math.max(item.def.size.X, item.def.size.Z) / 2
+	placeInPlot(item, plot, localPlotCFrame(item.def, 0, -Config.PLOT_SIZE / 2 + footprint + 1, 0))
+	return true
+end
+
 -- 들고 있는 가구를 내려놓음.
 -- voluntary = true : 플레이어가 G키로 내려놓음 → 내 집(또는 가구 주인 집) 안에서만 가능
 -- voluntary = false: 부딪힘/잡힘/죽음/퇴장 → 무조건 그 자리에 떨어뜨림
@@ -324,6 +360,10 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 			notify(player, "가구는 내 집 안에서만 내려놓을 수 있어요!", "fail")
 		end
 		return nil -- 계속 들고 있음
+	end
+	if voluntary and standPlot and countPlaced(standPlot) >= Config.MAX_FURNITURE then
+		notify(player, string.format("집에 가구가 꽉 찼어요! (최대 %d개) 안 쓰는 건 판매소에 팔아보세요", Config.MAX_FURNITURE), "fail")
+		return nil
 	end
 
 	-- 캐릭터에서 떼기
@@ -632,8 +672,25 @@ function FurnitureService.clearPlot(plot: PlotService.Plot)
 end
 
 function FurnitureService.onPlayerRemoving(player: Player)
-	FurnitureService.dropCarried(player)
+	local item = carrying[player]
+	-- 내가 산 가구를 들고 나가면 사라지지 않게 내 집에 놓아둠. 훔친 가구는 그 자리에 떨어뜨림
+	if not (item and item.ownerUserId == player.UserId and returnHome(item)) then
+		FurnitureService.dropCarried(player)
+	end
 	bumpImmuneUntil[player] = nil
+end
+
+-- 서버가 닫힐 때: 들고 있거나 떨어진 가구를 전부 주인에게 돌려줌
+function FurnitureService.returnAll()
+	local loose = {}
+	for _, item in pairs(items) do
+		if item.state ~= "placed" then
+			table.insert(loose, item)
+		end
+	end
+	for _, item in ipairs(loose) do
+		returnHome(item)
+	end
 end
 
 ----------------------------------------------------------------

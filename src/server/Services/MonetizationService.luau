@@ -38,9 +38,16 @@ function MonetizationService.loadPasses(player: Player)
 		if studioTest then
 			grantPass(player, pass)
 		elseif pass.id ~= 0 then
-			local ok, owns = pcall(function()
-				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
-			end)
+			local ok, owns
+			for attempt = 1, 3 do
+				ok, owns = pcall(function()
+					return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+				end)
+				if ok then
+					break
+				end
+				task.wait(attempt)
+			end
 			if ok and owns then
 				grantPass(player, pass)
 			elseif not ok then
@@ -81,13 +88,16 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- 다음 접속 때 다시 시도됨
 	end
 	local data = DataService.get(player)
-	if not data then
-		return Enum.ProductPurchaseDecision.NotProcessedYet -- 데이터 로딩 전
+	if not data or not DataService.canPersist(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- 데이터 로딩 전이거나 저장이 안 되는 상태 → 나중에 다시 지급
 	end
 
 	local purchaseId = tostring(receipt.PurchaseId)
 	if table.find(data.ProcessedReceipts, purchaseId) then
-		return Enum.ProductPurchaseDecision.PurchaseGranted -- 이미 지급함
+		-- 이미 지급함. 단, 저장까지 끝나야 완료로 처리
+		return if DataService.save(player)
+			then Enum.ProductPurchaseDecision.PurchaseGranted
+			else Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
 	local product = Monetization.getProductById(receipt.ProductId)

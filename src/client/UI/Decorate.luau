@@ -78,6 +78,7 @@ function Decorate.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local openButton = button(gui, "🎨 꾸미기", UDim2.fromOffset(110, 36), Color3.fromRGB(230, 120, 180))
+	openButton.Name = "OpenDecorate"
 	openButton.AnchorPoint = Vector2.new(0, 1)
 	openButton.Position = UDim2.new(0, 130, 1, -16)
 	openButton.TextSize = 18

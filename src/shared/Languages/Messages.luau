@@ -205,4 +205,8 @@ return {
 	{ "꽥꽥꽥!", "Quack quack quack!", "ガーガーガー!", "¡Cuac cuac cuac!", "Quack quack quack!", "Kwek kwek kwek!" },
 	{ "꽥꽥꽥꽥!", "Quack quack quack quack!", "ガーガーガーガー!", "¡Cuac cuac cuac cuac!", "Quack quack quack quack!", "Kwek kwek kwek kwek!" },
 	{ "꽥꽥!!!", "QUACK QUACK!!!", "ガーガー!!!", "¡¡¡CUAC CUAC!!!", "QUACK QUACK!!!", "KWEK KWEK!!!" },
+	{ "집에 가구가 꽉 찼어요! (최대 %d개) 안 쓰는 건 판매소에 팔아보세요", "Your house is full! (max {1}) Try selling what you don't use", "家が家具でいっぱい！(最大{1}個) 使わない物は売ってみよう", "¡Tu casa está llena! (máx. {1}) Vende lo que no uses", "Sua casa está cheia! (máx. {1}) Venda o que não usa", "Rumahmu penuh! (maks. {1}) Coba jual yang tidak dipakai" },
+	{ "지금은 빈 집터가 없어요. 자리가 나면 바로 집을 드릴게요!", "No free lots right now. You'll get a house as soon as one opens!", "今は空き地がありません。空いたらすぐに家をあげるね！", "No hay terrenos libres. ¡Te daremos casa en cuanto haya uno!", "Sem terrenos livres agora. Você ganha uma casa assim que abrir um!", "Belum ada lahan kosong. Kamu dapat rumah begitu ada yang kosong!" },
+	{ "저장된 기록을 불러오지 못했어요. 다시 들어와 주세요!", "Could not load your save data. Please rejoin!", "セーブデータを読み込めませんでした。もう一度入ってね！", "No se pudo cargar tu partida. ¡Vuelve a entrar!", "Não foi possível carregar seus dados. Entre de novo!", "Data simpananmu gagal dimuat. Silakan masuk lagi!" },
+	{ "다른 서버에서 접속했어요.", "You joined from another server.", "別のサーバーから参加しました。", "Entraste desde otro servidor.", "Você entrou em outro servidor.", "Kamu masuk dari server lain." },
 }

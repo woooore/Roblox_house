@@ -4,6 +4,7 @@
 
 local Localizer = require(script.Localizer)
 local Hud = require(script.UI.Hud)
+local ScreenFit = require(script.UI.ScreenFit)
 local Shop = require(script.UI.Shop)
 local Minimap = require(script.UI.Minimap)
 local ConveyorClient = require(script.ConveyorClient)
@@ -22,6 +23,7 @@ local OwnerDoorClient = require(script.OwnerDoorClient)
 task.spawn(Localizer.start) -- 다른 화면보다 먼저 (한글이 잠깐 보이지 않게)
 task.spawn(PromptFilter.start)
 task.spawn(Hud.start)
+task.spawn(ScreenFit.start) -- 휴대폰 화면에 맞게 크기 줄이기
 task.spawn(Shop.start)
 task.spawn(Minimap.start)
 task.spawn(ConveyorClient.start)

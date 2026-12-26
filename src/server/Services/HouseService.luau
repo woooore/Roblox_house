@@ -912,7 +912,17 @@ local function upgrade(player: Player, plot: PlotService.Plot)
 	end
 end
 
+local lastDecorate: { [Player]: number } = {}
+Players.PlayerRemoving:Connect(function(player)
+	lastDecorate[player] = nil
+end)
+
 local function onDecorate(player: Player, action: any, a: any, b: any, c: any)
+	-- 한 번 꾸밀 때마다 집을 다시 짓기 때문에, 요청을 마구 보내서 서버를 느리게 만들지 못하게
+	if os.clock() - (lastDecorate[player] or -math.huge) < 0.2 then
+		return
+	end
+	lastDecorate[player] = os.clock()
 	local plot = PlotService.getPlotOf(player)
 	local look = getLook(player)
 	if not plot or not look or type(action) ~= "string" then
@@ -960,7 +970,11 @@ local function onDecorate(player: Player, action: any, a: any, b: any, c: any)
 		-- 그 벽 근처가 맞는지 (조작 방지)
 		local localHit = b.CFrame:PointToObjectSpace(position)
 		local halfSize = b.Size / 2 + Vector3.new(1, 1, 1)
-		if math.abs(localHit.X) > halfSize.X or math.abs(localHit.Y) > halfSize.Y or math.abs(localHit.Z) > halfSize.Z then
+		-- (<= 로 검사: 이상한 숫자(NaN)는 무조건 false 라서 걸러짐. 저장되면 저장이 통째로 실패함)
+		if not (math.abs(localHit.X) <= halfSize.X and math.abs(localHit.Y) <= halfSize.Y and math.abs(localHit.Z) <= halfSize.Z) then
+			return
+		end
+		if not (normal.Magnitude >= 0.5 and normal.Magnitude <= 2) then
 			return
 		end
 		if #look.stickers >= HouseSkins.MAX_STICKERS then

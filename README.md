@@ -1,10 +1,11 @@
-# 🏠 Roblox House (가제: 하우스 도둑)
+# 🏠 스틸홈 (STEAL HOME)
 
 내 집을 가구로 꾸미고, 남의 집에 몰래 숨어들어 돈을 벌고 가구를 훔치는 로블록스 멀티플레이 게임.
 
 ## 문서
 - [게임 기획서](docs/기획서.md)
 - [개발환경 설치 가이드](docs/개발환경_설치가이드.md)
+- [🚀 출시 순서](docs/출시/출시_순서.md) · [소개글](docs/출시/소개글.md) · [아이콘·썸네일·상품 그림](docs/출시/그림)
 - [현질 상품 등록 가이드](docs/현질_상품_등록가이드.md) ← 실제로 팔려면 상품 ID 넣어야 함
 
 ## 폴더 구조
@@ -51,6 +52,7 @@ src/
    ├─ CarryController      G키로 내려놓기
    ├─ HideController       F키로 숨은 곳에서 나오기
    ├─ SecurityController   CCTV에 찍힌 도둑 내 화면에 표시
+   ├─ UI/ScreenFit.luau    📱 휴대폰 화면에 맞게 창·버튼 크기 줄이기
    ├─ UI/Shop.luau         🛒 상점 화면
    ├─ UI/Minimap.luau      오른쪽 위 마을 지도
    ├─ UI/TintPicker.luau   🎨 가구 색 고르기 창
@@ -89,7 +91,7 @@ Studio 에서 플레이하면 2번 집터(내 집 옆)에 **"테스트 이웃"�
 7. A가 B 집의 침대/옷장/식탁/소파에 **F키**로 숨기 → B가 그 가구를 **F키**로 조사 → A가 튀어나오면 몸으로 닿아서 잡기
 8. A가 B 집 가구를 **E키 꾹**으로 훔쳐서 A 집에 G키로 놓기 → 성공 알림/경험치, B 쪽에서 사라졌는지 확인. 들고 가다 B에게 닿으면 B 집에 떨어지는지도 확인
 9. 집 앞 표지판에서 **E키 1초 꾹** → 집 확장. 원룸(알림벨), 2층(CCTV), 저택(경비견)에서 B 집에 A가 들어가면 각각 동작하는지 확인
-   - 💡 테스트용으로 돈이 부족하면 `src/shared/Config.luau`의 `STARTING_MONEY`를 잠깐 `2000000`으로 올리기 (저장 꺼진 Studio에선 매번 시작 금액으로 시작함). 테스트 후 꼭 되돌리기!
+   - 💡 테스트용으로 돈이 부족하면 `src/shared/Config.luau`의 `STUDIO_UNLIMITED_MONEY`를 `true`로 (`STARTING_MONEY`는 실제 게임에도 적용되니 건드리지 않기)
 10. 나갔다 다시 들어와서 가구 배치가 그대로인지 확인 (저장 켜져 있을 때)
 
 ## 조작
@@ -106,7 +108,7 @@ Studio 에서 플레이하면 2번 집터(내 집 옆)에 **"테스트 이웃"�
 
 > 돈·레벨·🛒 상점·🎨 꾸미기·🦁 탈것 버튼은 **왼쪽 아래** (왼쪽 위는 로블록스 채팅창 자리)
 
-> 지금은 테스트용으로 **Studio에서 코인 무제한** (`Config.STUDIO_UNLIMITED_MONEY = true`). 실제 서버엔 영향 없음. 돈 밸런스 테스트할 땐 `false`로.
+> 시작 코인은 **3,000**. 코인 걱정 없이 테스트하려면 `Config.STUDIO_UNLIMITED_MONEY = true` (Studio 에서만 적용).
 
 > 돈/레벨을 저장까지 테스트하려면 게임을 한 번 Publish 하고 Game Settings → Security → "Enable Studio Access to API Services" 켜기. 안 켜도 저장만 안 될 뿐 플레이는 됨.
 

@@ -96,13 +96,27 @@ local function onPlayerAdded(player: Player)
 	end)
 
 	DataService.load(player)
-	if player.Parent == nil then
+	if player.Parent == nil or not DataService.get(player) then
 		return
 	end
 	MonetizationService.loadPasses(player)
+	if player.Parent == nil or not DataService.get(player) then
+		return -- 확인하는 사이에 나감 (집터를 주면 주인 없는 집이 계속 남음)
+	end
 	MountService.loadPlayer(player)
 
 	local plot = PlotService.assign(player)
+	if not plot then
+		-- 서버 최대 인원이 집터(12)보다 많을 때: 자리가 날 때까지 기다림
+		notify(player, "지금은 빈 집터가 없어요. 자리가 나면 바로 집을 드릴게요!", "info")
+		while not plot do
+			task.wait(3)
+			if player.Parent == nil or not DataService.get(player) then
+				return
+			end
+			plot = PlotService.assign(player)
+		end
+	end
 	if plot then
 		FurnitureService.loadPlot(player, plot)
 		HouseService.build(plot)
@@ -123,7 +137,12 @@ for _, player in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayerAdded, player)
 end
 
-Players.PlayerRemoving:Connect(function(player)
+local leaving: { [Player]: boolean } = {}
+local function onPlayerLeaving(player: Player)
+	if leaving[player] then
+		return
+	end
+	leaving[player] = true
 	FurnitureService.onPlayerRemoving(player)
 	local plot = PlotService.getPlotOf(player)
 	if plot then
@@ -133,4 +152,18 @@ Players.PlayerRemoving:Connect(function(player)
 	PlotService.release(player)
 	-- 가구 정리가 끝난 뒤 저장 (순서 중요)
 	DataService.release(player)
+	leaving[player] = nil
+end
+Players.PlayerRemoving:Connect(onPlayerLeaving)
+
+-- 서버가 닫힐 때(업데이트 등): 들고 있던 가구를 주인에게 돌려주고 전원 저장
+game:BindToClose(function()
+	FurnitureService.returnAll()
+	for _, player in ipairs(Players:GetPlayers()) do
+		task.spawn(onPlayerLeaving, player)
+	end
+	local started = os.clock()
+	while next(leaving) and os.clock() - started < 25 do
+		task.wait(0.1)
+	end
 end)

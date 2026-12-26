@@ -900,14 +900,14 @@ local function upgrade(player: Player, plot: PlotService.Plot)
 	local levels = DataService.addXp(player, xp)
 	notify(player, string.format("🏠 %s(으)로 확장했어요! (+%s XP)", nextStage.name, Util.formatNumber(xp)), "level")
 	if levels > 0 then
-		notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+		notify(player, string.format("레벨 업! Lv.%s", tostring(player:GetAttribute("Level"))), "level")
 	end
 
 	-- 새로 생긴 경비 안내
 	local before = HouseStages.get(current).security
 	for _, security in ipairs(nextStage.security) do
 		if not table.find(before, security) then
-			notify(player, HouseStages.SECURITY_NAMES[security] .. " 설치됨!", "success")
+			notify(player, string.format("%s 설치됨!", HouseStages.SECURITY_NAMES[security]), "success")
 		end
 	end
 end

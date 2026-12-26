@@ -83,15 +83,15 @@ local function syncAttributes(player: Player, data: PlayerData)
 		stats = Instance.new("Folder")
 		stats.Name = "leaderstats"
 		local levelValue = Instance.new("IntValue")
-		levelValue.Name = "레벨"
+		levelValue.Name = "Lv"
 		levelValue.Parent = stats
 		local moneyValue = Instance.new("IntValue")
-		moneyValue.Name = "코인"
+		moneyValue.Name = "💰"
 		moneyValue.Parent = stats
 		stats.Parent = player
 	end
-	local levelStat = stats:FindFirstChild("레벨") :: IntValue
-	local moneyStat = stats:FindFirstChild("코인") :: IntValue
+	local levelStat = stats:FindFirstChild("Lv") :: IntValue
+	local moneyStat = stats:FindFirstChild("💰") :: IntValue
 	levelStat.Value = data.Level
 	moneyStat.Value = math.min(data.Money, 2 ^ 31 - 1)
 end

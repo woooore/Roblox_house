@@ -199,7 +199,7 @@ function Decorate.start()
 				return
 			end
 			if canDecorate() then
-				status.Text = option.name .. " 적용!"
+				status.Text = string.format("%s 적용!", option.name)
 				remote:FireServer("color", category, option.id)
 			end
 		end)

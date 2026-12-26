@@ -365,7 +365,7 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 			local bonusText = if mountPercent > 0 then string.format(" · 🦁 +%d%%", mountPercent) else ""
 			notify(player, string.format("훔치기 성공! %s님의 %s은(는) 이제 내 것 (+%d XP%s)", prevOwnerName, def.name, xp, bonusText), "success")
 			if levels > 0 then
-				notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+				notify(player, string.format("레벨 업! Lv.%s", tostring(player:GetAttribute("Level"))), "level")
 			end
 			local victim = Players:GetPlayerByUserId(prevOwnerId)
 			if victim then
@@ -380,7 +380,7 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 				notify(player, string.format("%s님 집에 %s을(를) 돌려놨어요", plotOwner.DisplayName, def.name), "info")
 			end
 		elseif player.Parent then
-			notify(player, def.name .. "을(를) 집에 놓았어요", "success")
+			notify(player, string.format("%s을(를) 집에 놓았어요", def.name), "success")
 		end
 		-- 내 집에 놓았으면 바로 🎨 색 고르기 창
 		if plotOwner == player and def.tintable and player.Parent then
@@ -392,7 +392,7 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 		local worldCf = CFrame.new(dropPos.X, FurnitureBuilder.groundOffset(def), dropPos.Z) * CFrame.Angles(0, yaw, 0)
 		placeOnGround(item, worldCf, player)
 		if player.Parent then
-			notify(player, def.name .. "을(를) 떨어뜨렸어요! 다른 사람이 주워갈 수 있어요", "fail")
+			notify(player, string.format("%s을(를) 떨어뜨렸어요! 다른 사람이 주워갈 수 있어요", def.name), "fail")
 		end
 	end
 	return item

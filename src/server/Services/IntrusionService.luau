@@ -88,7 +88,7 @@ local function bank(player: Player, state: State)
 		local levels = DataService.addXp(player, xp)
 		notify(player, string.format("탈출 성공! +%s %s, +%d XP", Util.formatNumber(amount), Config.CURRENCY_NAME, xp), "success")
 		if levels > 0 then
-			notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+			notify(player, string.format("레벨 업! Lv.%s", tostring(player:GetAttribute("Level"))), "level")
 		end
 	end
 	setIntruding(player, state, nil)
@@ -114,11 +114,11 @@ local function caught(thief: Player, state: State, owner: Player, catcherName: s
 	end
 	local levels = DataService.addXp(owner, stolenXp + Config.CATCH_XP)
 
-	local byWhom = catcherName or (owner.DisplayName .. "님")
+	local byWhom = catcherName or string.format("%s님", owner.DisplayName)
 	notify(thief, string.format("%s에게 잡혔어요! -%s %s, -%d XP 몰수", byWhom, Util.formatNumber(amount), Config.CURRENCY_NAME, stolenXp), "fail")
 	notify(owner, string.format("%s도둑 %s 검거! +%s %s, +%d XP", if catcherName then catcherName .. " 활약! " else "", thief.DisplayName, Util.formatNumber(amount), Config.CURRENCY_NAME, stolenXp + Config.CATCH_XP), "success")
 	if levels > 0 then
-		notify(owner, "레벨 업! Lv." .. tostring(owner:GetAttribute("Level")), "level")
+		notify(owner, string.format("레벨 업! Lv.%s", tostring(owner:GetAttribute("Level"))), "level")
 	end
 
 	state.cooldowns[plot.index] = os.clock() + Config.KICK_COOLDOWN

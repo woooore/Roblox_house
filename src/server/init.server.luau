@@ -52,7 +52,7 @@ remotes.Parent = ReplicatedStorage
 local function notify(player: Player, message: string, kind: string?)
 	if TestHouseService.isNeighbor(player) then
 		-- 테스트용 이웃집: 집주인이 받을 알림을 테스트하는 사람에게 보여줌
-		notifyRemote:FireAllClients("👀 [집주인 화면] " .. message, "info")
+		notifyRemote:FireAllClients(string.format("👀 [집주인 화면] %s", message), "info")
 		return
 	end
 	notifyRemote:FireClient(player, message, kind or "info")

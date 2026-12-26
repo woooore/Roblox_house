@@ -323,8 +323,7 @@ function Hud.start()
 			carryLabel.Visible = true
 			local stolen = player:GetAttribute("CarryingStolen") == true
 			carryLabel.Text = string.format(
-				"%s %s 들고 있는 중 · [G] 내려놓기 · 💵 판매소 %s",
-				if stolen then "🚨 도난품" else "📦",
+				if stolen then "🚨 도난품 %s 들고 있는 중 · [G] 내려놓기 · 💵 판매소 %s" else "📦 %s 들고 있는 중 · [G] 내려놓기 · 💵 판매소 %s",
 				itemName,
 				Util.formatNumber(player:GetAttribute("CarryingSellPrice") or 0)
 			)

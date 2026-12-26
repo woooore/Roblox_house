@@ -47,7 +47,7 @@ local function sell(player: Player)
 	end
 	local price = Config.sellPrice(sold.def.price)
 	DataService.addMoney(player, price)
-	notify(player, string.format("💵 %s%s 판매 완료! +%s %s", if sold.stolen then "훔친 " else "", sold.def.name, Util.formatNumber(price), Config.CURRENCY_NAME), "success")
+	notify(player, string.format(if sold.stolen then "💵 훔친 %s 판매 완료! +%s %s" else "💵 %s 판매 완료! +%s %s", sold.def.name, Util.formatNumber(price), Config.CURRENCY_NAME), "success")
 
 	local victim = if sold.stolen and sold.ownerUserId then Players:GetPlayerByUserId(sold.ownerUserId) else nil
 	if victim then

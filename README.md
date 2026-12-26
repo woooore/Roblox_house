@@ -16,6 +16,7 @@ src/
 │  ├─ HouseStages          집 확장 20단계 (가격, 크기, 레벨, 경비)
 │  ├─ HouseRooms           집 안 방 나누기 (칸막이벽·통로 위치)
 │  ├─ Seasons              계절 날짜·색 (봄·여름·가을·겨울·크리스마스)
+│  ├─ Languages/           🌍 번역표 (Items 이름 / Shop 상점 / Messages 알림·버튼)
 │  ├─ MapLayout            마을 배치도 (집터·도로·마트 위치, 미니맵 범위)
 │  ├─ Conveyor             회전 마트 벨트 위 가구 위치 계산 (서버·클라 공용)
 │  ├─ HouseSkins           집 꾸미기 스킨 (벽·지붕·바닥 색, 스티커)
@@ -59,6 +60,7 @@ src/
    ├─ OwnerDoorClient      🔒 2·3층 출구: 들어가는 건 누구나, 나가는 건 집주인만
    ├─ SeasonClient         ❄️ 눈·꽃잎·낙엽·반딧불이, 전구 깜빡임
    ├─ MountAnimator        🦁 탈것 다리·꼬리·날개 움직이기 (내 화면에서만 계산)
+   ├─ Localizer            🌍 화면의 한글을 플레이어 언어로 바꾸기
    ├─ PromptFilter         가구 프롬프트를 나에게 해당되는 것만 보이게
    └─ UI/Hud.luau          돈/레벨/침입 배너/알림 UI
 ```
@@ -71,6 +73,11 @@ Studio 에서 플레이하면 2번 집터(내 집 옆)에 **"테스트 이웃"�
 - 집주인에게 가는 알림은 "👀 [집주인 화면]" 으로 나에게 보이고, CCTV 표시도 나에게 대신 보임
 - 집주인 몸이 없어서 **집주인에게 직접 잡히기 / 조사당하기 / 경험치 2배**는 아래처럼 2명으로 테스트
 - 훔쳐 간 가구는 게임을 다시 시작하면 채워짐
+
+### 다른 나라 화면 보기
+`src/shared/Config.luau` 의 `Config.TEST_LANGUAGE` 를 `"en"`(영어) `"ja"`(일본어) `"es"`(스페인어) `"pt"`(포르투갈어) `"id"`(인도네시아어) 로 바꾸고 플레이 (Studio 에서만 적용. 끝나면 `""` 로)
+
+> 게임에 한글 문구를 새로 넣거나 고치면 `src/shared/Languages` 에 번역 한 줄도 추가하고 `python tools/check_translations.py` 로 확인
 
 ### 둘이서
 1. 이 폴더에서 터미널 열고 `rojo serve`

@@ -84,7 +84,7 @@ local function buy(player: Player, def: FurnitureCatalog.ItemDef, price: number,
 	local levels = DataService.addXp(player, xp)
 	notify(player, string.format("%s%s 구매! (+%d XP) 집까지 들고 가서 G키로 내려놓으세요", if onSale then "🔥 할인 " else "", def.name, xp), "success")
 	if levels > 0 then
-		notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+		notify(player, string.format("레벨 업! Lv.%s", tostring(player:GetAttribute("Level"))), "level")
 	end
 end
 

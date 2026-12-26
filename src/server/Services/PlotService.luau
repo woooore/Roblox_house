@@ -125,7 +125,7 @@ end
 local function refreshVisuals(plot: Plot)
 	local label = plot.model:FindFirstChild("OwnerLabel", true) :: TextLabel?
 	if label then
-		label.Text = if plot.owner then plot.owner.DisplayName .. "의 집" else "빈 집터"
+		label.Text = if plot.owner then string.format("%s의 집", plot.owner.DisplayName) else "빈 집터"
 	end
 	local borders = plot.model:FindFirstChild("Borders")
 	if borders then

@@ -142,7 +142,7 @@ local function buyMount(player: Player, def: Mounts.MountDef)
 	local levels = DataService.addXp(player, xp)
 	notify(player, string.format("%s %s 구매! 이제 타고 다닐 수 있어요 (속도·침입 코인·XP +%d%%, +%d XP)", def.emoji, def.name, def.bonusPercent, xp), "success")
 	if levels > 0 then
-		notify(player, "레벨 업! Lv." .. tostring(player:GetAttribute("Level")), "level")
+		notify(player, string.format("레벨 업! Lv.%s", tostring(player:GetAttribute("Level"))), "level")
 	end
 	MountService.ride(player, def.id)
 end
@@ -170,7 +170,7 @@ function MountService.sell(player: Player, id: string)
 	syncOwned(player)
 	local price = Config.sellPrice(def.price)
 	DataService.addMoney(player, price)
-	notify(player, string.format("💵 %s %s 판매 완료! +%s %s", def.emoji, def.name, Util.formatNumber(price), Config.CURRENCY_NAME), "success")
+	notify(player, string.format("💵 탈것 %s %s 판매 완료! +%s %s", def.emoji, def.name, Util.formatNumber(price), Config.CURRENCY_NAME), "success")
 end
 
 -- 탈것 가게(E키) 등 월드 상호작용용: 없으면 코인으로 구매 후 탑승, 있으면 타기/내리기

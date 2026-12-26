@@ -1,5 +1,6 @@
 --[[
-	Localizer: 화면에 보이는 글자를 플레이어 언어로 바꿈 (한국어면 아무것도 안 함).
+	Localizer: 화면에 보이는 글자를 플레이어 언어로 바꿈 (한국어면 번역 안 함).
+	휴대폰에서는 [G] 같은 키 이름도 지움 (Touch).
 
 	- 내 화면 UI 와 월드의 간판·가격표·E키 버튼에 한글이 뜨면 번역해서 다시 넣음
 	- 내 화면에서만 바뀜 → 같은 서버에서도 사람마다 자기 언어로 보임
@@ -12,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Touch = require(script.Parent.Touch)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Languages = require(ReplicatedStorage.Shared.Languages)
 
@@ -34,21 +36,22 @@ function Localizer.start()
 	if RunService:IsStudio() and Config.TEST_LANGUAGE ~= "" then
 		language = Languages.fromLocale(Config.TEST_LANGUAGE)
 	end
-	if language == "ko" then
+	local touch = Touch.enabled() -- 휴대폰에서는 [G] 같은 키 이름을 지움
+	if language == "ko" and not touch then
 		return
 	end
-	local translate = Languages.translator(language)
+	local translate = if language == "ko" then nil else Languages.translator(language)
 
 	local function watch(instance: Instance, property: string, isLabel: boolean)
 		local target = instance :: any
 		local function apply()
 			local current = target[property]
-			if not Languages.hasHangul(current) then
-				return
+			local translated = if translate and Languages.hasHangul(current) then translate(current) else current
+			if touch then
+				translated = Touch.stripKeys(translated)
 			end
-			local translated = translate(current)
 			if translated ~= current then
-				if isLabel then
+				if isLabel and translate then
 					shrinkToFit(target)
 				end
 				target[property] = translated

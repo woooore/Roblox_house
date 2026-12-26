@@ -38,7 +38,7 @@ end
 
 local function sell(player: Player)
 	if not FurnitureService.isCarrying(player) then
-		notify(player, "팔 가구를 들고 오세요! (가구 앞에서 E키로 들기)", "info")
+		notify(player, "팔 가구를 들고 오세요! 가구 앞에서 들기 버튼을 누르면 돼요 [E]", "info")
 		return
 	end
 	local sold = FurnitureService.takeCarried(player)

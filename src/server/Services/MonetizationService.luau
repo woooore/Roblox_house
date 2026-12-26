@@ -66,6 +66,10 @@ local function grantProduct(player: Player, product: Monetization.Product)
 		DataService.addXpBoost(player, product.boostMinutes * 60)
 		notify(player, string.format("⚡ 경험치 2배 부스트 %d분 추가!", product.boostMinutes), "level")
 	end
+	if product.shieldMinutes then
+		DataService.addShield(player, product.shieldMinutes * 60)
+		notify(player, string.format("🛡️ 도난 방지 %d분 추가! 아무도 내 가구를 못 훔쳐가요", product.shieldMinutes), "level")
+	end
 	if product.potion then
 		PotionService.give(player, product.potion, product.potionSeconds)
 	end

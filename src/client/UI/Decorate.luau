@@ -170,7 +170,7 @@ function Decorate.start()
 	local function startPlacing(sticker: HouseSkins.Sticker)
 		placing = sticker
 		panel.Visible = false
-		placeHint.Text = string.format("%s 붙이기: 내 집 벽을 클릭하세요  (여기 누르면 끝)", sticker.emoji)
+		placeHint.Text = string.format("%s 붙이기: 내 집 벽을 누르세요  (여기 누르면 끝)", sticker.emoji)
 		placeHint.Visible = true
 	end
 
@@ -294,6 +294,32 @@ function Decorate.start()
 	placeHint.Activated:Connect(stopPlacing)
 
 	-- 붙이기 모드: 클릭/터치한 곳이 내 집 벽이면 서버에 요청
+	local function placeAt(position: Vector3)
+		local plot = myPlot()
+		local house = plot and plot:FindFirstChild("House")
+		local camera = Workspace.CurrentCamera
+		if not placing or not house or not camera then
+			return
+		end
+		local ray = camera:ScreenPointToRay(position.X, position.Y) -- 입력 위치는 위쪽 메뉴 줄을 뺀 좌표라 Screen 기준
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { house }
+		local result = Workspace:Raycast(ray.Origin, ray.Direction * 300, params)
+		if result and result.Instance.Name == "Wall" then
+			remote:FireServer("sticker", (placing :: HouseSkins.Sticker).id, result.Instance, { result.Position, result.Normal })
+		end
+	end
+
+	-- 터치는 손을 뗄 때, 거의 안 움직였을 때만 붙임 (화면을 돌리려고 문지를 때마다 붙지 않게)
+	local touches: { [InputObject]: Vector3 } = {}
+	UserInputService.InputEnded:Connect(function(input)
+		local start = touches[input]
+		touches[input] = nil
+		if start and (input.Position - start).Magnitude < 14 then
+			placeAt(input.Position)
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not placing or processed then
 			return
@@ -302,22 +328,10 @@ function Decorate.start()
 			stopPlacing()
 			return
 		end
-		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
-			return
-		end
-		local plot = myPlot()
-		local house = plot and plot:FindFirstChild("House")
-		local camera = Workspace.CurrentCamera
-		if not house or not camera then
-			return
-		end
-		local ray = camera:ViewportPointToRay(input.Position.X, input.Position.Y)
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Include
-		params.FilterDescendantsInstances = { house }
-		local result = Workspace:Raycast(ray.Origin, ray.Direction * 300, params)
-		if result and result.Instance.Name == "Wall" then
-			remote:FireServer("sticker", (placing :: HouseSkins.Sticker).id, result.Instance, { result.Position, result.Normal })
+		if input.UserInputType == Enum.UserInputType.Touch then
+			touches[input] = input.Position
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			placeAt(input.Position)
 		end
 	end)
 

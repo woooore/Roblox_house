@@ -6,6 +6,8 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Touch = require(script.Parent.Touch)
+
 local player = Players.LocalPlayer
 
 local HideController = {}
@@ -22,11 +24,15 @@ function HideController.start()
 		return Enum.ContextActionResult.Sink
 	end
 
+	-- 휴대폰: 점프 버튼 위의 큰 버튼
+	local button = Touch.button("나오기", Color3.fromRGB(46, 125, 50), function()
+		exitRemote:FireServer()
+	end)
+
 	local function refresh()
+		button.Visible = Touch.enabled() and player:GetAttribute("Hidden") == true
 		if player:GetAttribute("Hidden") then
-			ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.F, Enum.KeyCode.ButtonX)
-			ContextActionService:SetTitle(ACTION, "나오기")
-			ContextActionService:SetPosition(ACTION, UDim2.new(1, -170, 1, -170))
+			ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.F, Enum.KeyCode.ButtonX)
 		else
 			ContextActionService:UnbindAction(ACTION)
 		end

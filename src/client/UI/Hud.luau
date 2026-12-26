@@ -363,6 +363,11 @@ function Hud.start()
 		if remaining > 0 then
 			table.insert(parts, string.format("⚡부스트 %d:%02d", remaining // 60, remaining % 60))
 		end
+		local shieldUntil = player:GetAttribute("ShieldUntil")
+		local shield = if type(shieldUntil) == "number" then math.floor(shieldUntil - Workspace:GetServerTimeNow()) else 0
+		if shield > 0 then
+			table.insert(parts, string.format("🛡️도난 방지 %d:%02d", shield // 60, shield % 60))
+		end
 		-- 물약
 		local now = Workspace:GetServerTimeNow()
 		if player:GetAttribute("Invisible") then

@@ -52,6 +52,7 @@ src/
    ├─ CarryController      G키로 내려놓기
    ├─ HideController       F키로 숨은 곳에서 나오기
    ├─ SecurityController   CCTV에 찍힌 도둑 내 화면에 표시
+   ├─ Touch                📱 휴대폰용 큰 버튼, 안내에서 [G] 같은 키 이름 지우기
    ├─ UI/ScreenFit.luau    📱 휴대폰 화면에 맞게 창·버튼 크기 줄이기
    ├─ UI/Shop.luau         🛒 상점 화면
    ├─ UI/Minimap.luau      오른쪽 위 마을 지도

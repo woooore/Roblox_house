@@ -29,6 +29,7 @@ export type Product = {
 	boostMinutes: number?, -- 경험치 2배 부스트 시간
 	potion: string?, -- 물약 종류 ("invisible" | "speed")
 	potionSeconds: number?, -- 물약 시간 (없으면 Config.POTION_SECONDS)
+	shieldMinutes: number?, -- 🛡️ 도난 방지 시간
 	partyMinutes: number?, -- 서버 전체 코인 2배 파티 시간
 	once: boolean?, -- 계정당 한 번만 파는 상품 (상점에서 "구매 완료"로 바뀜)
 }
@@ -91,6 +92,13 @@ Monetization.PASSES = {
 		name = "🎮 게이머 스티커팩",
 		description = "🎮👾🏆🔥⚡💎 스티커를 집 벽에 붙일 수 있어요",
 		robux = 49,
+	},
+	{
+		key = "BigHouse",
+		id = 0,
+		name = "📦 가구 자리 +80",
+		description = "내 집에 놓을 수 있는 가구가 120개 → 200개",
+		robux = 99,
 	},
 } :: { Pass }
 
@@ -178,7 +186,85 @@ Monetization.PRODUCTS = {
 		potion = "speed",
 		potionSeconds = 600,
 	},
+	{
+		key = "XpBoost120",
+		id = 0,
+		name = "⚡ 경험치 부스트 2시간",
+		description = "2시간 동안 경험치 2배 (여러 번 사면 시간 누적)",
+		robux = 149,
+		boostMinutes = 120,
+	},
+	{
+		key = "Invisible300",
+		id = 0,
+		name = "👻 투명 물약 (5분)",
+		description = "5분 동안 투명! 집주인 몸에 닿으면 잡혀요",
+		robux = 99,
+		potion = "invisible",
+		potionSeconds = 300,
+	},
+	{
+		key = "Shield30",
+		id = 0,
+		name = "🛡️ 도난 방지 (30분)",
+		description = "30분 동안 아무도 내 집 가구를 못 훔쳐가요",
+		robux = 49,
+		shieldMinutes = 30,
+	},
+	{
+		key = "GrowthPack",
+		id = 0,
+		name = "🚀 성장 팩 (계정당 1번)",
+		description = "코인 150,000 + 경험치 2배 3시간 + 도난 방지 30분",
+		robux = 299,
+		coins = 150000,
+		boostMinutes = 180,
+		shieldMinutes = 30,
+		once = true,
+	},
 } :: { Product }
+
+-- 낮은 가격부터 (같으면 위에 적힌 순서). 상점은 이 순서로 보여줌
+function Monetization.byPrice(list: { any }): { any }
+	local sorted, order = table.clone(list), {}
+	for index, entry in ipairs(list) do
+		order[entry] = index
+	end
+	table.sort(sorted, function(a, b)
+		if a.robux ~= b.robux then
+			return a.robux < b.robux
+		end
+		return order[a] < order[b]
+	end)
+	return sorted
+end
+
+-- 같은 내용을 가장 작은 상품으로 따로따로 샀을 때의 로벅스.
+-- 상점의 할인 표시는 이 값과 비교한 "진짜" 할인만 보여줌 (없는 정가를 지어내면 안 됨)
+function Monetization.worth(product: Product): number
+	local function unit(key: string): number
+		for _, other in ipairs(Monetization.PRODUCTS) do
+			if other.key == key then
+				return other.robux
+			end
+		end
+		return 0
+	end
+	local total = (product.coins or 0) / 10000 * unit("Coins10k")
+	total += (product.boostMinutes or 0) / 30 * unit("XpBoost30")
+	total += (product.shieldMinutes or 0) / 30 * unit("Shield30")
+	if product.potion then
+		total += (product.potionSeconds or 60) / 60 * unit(if product.potion == "invisible" then "Invisible60" else "Speed60")
+	end
+	return math.floor(total + 0.5)
+end
+
+-- 할인율 (%). 5% 보다 작으면 0
+function Monetization.discountPercent(product: Product): number
+	local worth = Monetization.worth(product)
+	local percent = if worth > product.robux then math.floor((1 - product.robux / worth) * 100) else 0
+	return if percent >= 5 then percent else 0
+end
 
 Monetization.VIP_INCOME = 1.2 -- 👑 VIP 침입 수익 배수
 Monetization.VIP_DAILY = 2 -- 👑 VIP 출석 보상 배수
@@ -209,6 +295,12 @@ function Monetization.incomeMultiplier(player: Player): number
 		multiplier *= Monetization.PARTY_INCOME
 	end
 	return multiplier
+end
+
+-- 🛡️ 이 플레이어의 집이 도난 방지 중인지 (테스트용 가짜 집주인은 항상 false)
+function Monetization.isShielded(player: any, now: number): boolean
+	local untilTime = if typeof(player) == "Instance" then player:GetAttribute("ShieldUntil") else nil
+	return type(untilTime) == "number" and untilTime > now
 end
 
 -- now: 서버는 os.time(), 클라이언트는 workspace:GetServerTimeNow()

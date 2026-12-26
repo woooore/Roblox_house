@@ -68,7 +68,7 @@ end
 
 local function buy(player: Player, def: FurnitureCatalog.ItemDef, price: number, onSale: boolean)
 	if FurnitureService.isCarrying(player) then
-		notify(player, "이미 물건을 들고 있어요. 먼저 내려놓으세요 (G)", "fail")
+		notify(player, "이미 물건을 들고 있어요. 먼저 내려놓으세요 [G]", "fail")
 		return
 	end
 	if not DataService.trySpend(player, price) then
@@ -82,7 +82,7 @@ local function buy(player: Player, def: FurnitureCatalog.ItemDef, price: number,
 	end
 	local xp = Config.purchaseXp(def.price) -- 경험치는 원래 가격 기준
 	local levels = DataService.addXp(player, xp)
-	notify(player, string.format("%s%s 구매! (+%d XP) 집까지 들고 가서 G키로 내려놓으세요", if onSale then "🔥 할인 " else "", def.name, xp), "success")
+	notify(player, string.format("%s%s 구매! (+%d XP) 집까지 들고 가서 내려놓으세요 [G]", if onSale then "🔥 할인 " else "", def.name, xp), "success")
 	if levels > 0 then
 		notify(player, string.format("레벨 업! Lv.%s", tostring(player:GetAttribute("Level"))), "level")
 	end
@@ -128,7 +128,7 @@ local function buildMart(mart: MapLayout.Mart)
 		Color = Color3.fromRGB(230, 80, 70),
 		Parent = model,
 	})
-	addBillboard(roof, 7, { mart.name, "지나가는 가구를 코인으로 구매! (E키)" }, 900, true)
+	addBillboard(roof, 7, { mart.name, "지나가는 가구를 코인으로 구매! [E]" }, 900, true)
 
 	for _, x in ipairs({ -hx / 2, hx / 2 }) do
 		local lightPart = makePart({

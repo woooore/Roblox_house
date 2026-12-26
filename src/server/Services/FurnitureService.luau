@@ -297,6 +297,13 @@ local function countPlaced(plot: PlotService.Plot): number
 	return count
 end
 
+-- 이 집에 놓을 수 있는 가구 수
+local function furnitureLimit(plot: PlotService.Plot): number
+	local owner = plot.owner
+	local extra = typeof(owner) == "Instance" and Monetization.hasPass(owner :: Player, "BigHouse")
+	return Config.MAX_FURNITURE + (if extra then Config.EXTRA_FURNITURE else 0)
+end
+
 -- 들고 있거나 떨어진 가구를 주인 집 마당에 돌려놓음 (주인이 나가거나 서버가 닫힐 때). 주인이 없으면 false
 local function returnHome(item: Item): boolean
 	local owner = if item.ownerUserId then Players:GetPlayerByUserId(item.ownerUserId) else nil
@@ -361,8 +368,8 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 		end
 		return nil -- 계속 들고 있음
 	end
-	if voluntary and standPlot and countPlaced(standPlot) >= Config.MAX_FURNITURE then
-		notify(player, string.format("집에 가구가 꽉 찼어요! (최대 %d개) 안 쓰는 건 판매소에 팔아보세요", Config.MAX_FURNITURE), "fail")
+	if voluntary and standPlot and countPlaced(standPlot) >= furnitureLimit(standPlot) then
+		notify(player, string.format("집에 가구가 꽉 찼어요! (최대 %d개) 안 쓰는 건 판매소에 팔아보세요", furnitureLimit(standPlot)), "fail")
 		return nil
 	end
 
@@ -451,6 +458,10 @@ local function onPickupRequest(player: Player, item: Item)
 		if not plot or not plot.owner then
 			return
 		end
+		if plot.owner ~= player and Monetization.isShielded(plot.owner, os.time()) then
+			notify(player, "🛡️ 도난 방지 중인 집이라 훔칠 수 없어요!", "fail")
+			return
+		end
 	elseif item.state == "dropped" then
 		if item.droppedBy == player and os.clock() < item.droppedAt + Config.REPICKUP_COOLDOWN then
 			notify(player, "방금 떨어뜨린 물건은 잠깐 뒤에 주울 수 있어요", "info")
@@ -474,7 +485,7 @@ local function onPickupRequest(player: Player, item: Item)
 
 	local owner = if item.ownerUserId then Players:GetPlayerByUserId(item.ownerUserId) else nil
 	if wasPlacedInOthersHouse then
-		notify(player, string.format("🚨 %s님의 %s을(를) 훔쳤어요! 내 집까지 들고 가서 G키!", item.ownerName or "누군가", item.def.name), "success")
+		notify(player, string.format("🚨 %s님의 %s을(를) 훔쳤어요! 내 집에 갖다 놓으세요 [G]", item.ownerName or "누군가", item.def.name), "success")
 		if owner then
 			notify(owner, string.format("🚨 %s님이 당신의 %s을(를) 훔쳐가고 있어요! 잡으세요!", player.DisplayName, item.def.name), "fail")
 		end
@@ -714,7 +725,7 @@ local function checkBumps()
 						local item = carrying[carrier]
 						local name = item and item.def.name or "물건"
 						notify(carrier, string.format("%s님과 부딪혀서 %s을(를) 떨어뜨렸어요!", other.DisplayName, name), "fail")
-						notify(other, string.format("%s님이 %s을(를) 떨어뜨렸어요! 주워가세요 (E)", carrier.DisplayName, name), "success")
+						notify(other, string.format("%s님이 %s을(를) 떨어뜨렸어요! 주워가세요 [E]", carrier.DisplayName, name), "success")
 						FurnitureService.dropCarried(carrier)
 						break
 					end

@@ -31,6 +31,7 @@ export type PlayerData = {
 	OnceFlags: { [string]: boolean }, -- 계정당 한 번짜리 기록 (이스터에그 보상, 스타터 팩 등)
 	Furniture: { any },
 	XpBoostUntil: number, -- 경험치 부스트 끝나는 시각 (os.time)
+	ShieldUntil: number, -- 도난 방지 끝나는 시각 (os.time)
 	ProcessedReceipts: { string }, -- 이미 지급한 결제 영수증 (중복 지급 방지)
 	HouseLook: { [string]: any }, -- 집 꾸미기: wall/roof/floor 스킨 id, stickers 목록
 }
@@ -62,6 +63,7 @@ local function defaultData(): PlayerData
 		OnceFlags = {},
 		Furniture = {},
 		XpBoostUntil = 0,
+		ShieldUntil = 0,
 		ProcessedReceipts = {},
 		HouseLook = { wall = "", roof = "", floor = "", stickers = {} },
 	}
@@ -91,6 +93,7 @@ local function syncAttributes(player: Player, data: PlayerData)
 	player:SetAttribute("Level", data.Level)
 	player:SetAttribute("Xp", data.Xp)
 	player:SetAttribute("XpBoostUntil", data.XpBoostUntil)
+	player:SetAttribute("ShieldUntil", data.ShieldUntil)
 
 	-- 플레이어 목록(오른쪽 위 탭)에 레벨·코인 표시
 	local stats = player:FindFirstChild("leaderstats")
@@ -378,6 +381,16 @@ function DataService.addXpBoost(player: Player, seconds: number)
 		return
 	end
 	data.XpBoostUntil = math.max(os.time(), data.XpBoostUntil or 0) + seconds
+	syncAttributes(player, data)
+end
+
+-- 도난 방지 시간 추가 (남은 시간에 누적)
+function DataService.addShield(player: Player, seconds: number)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	data.ShieldUntil = math.max(os.time(), data.ShieldUntil or 0) + seconds
 	syncAttributes(player, data)
 end
 

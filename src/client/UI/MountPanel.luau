@@ -135,7 +135,7 @@ function MountPanel.start()
 		Size = UDim2.new(1, -32, 0, 20),
 		TextSize = 12,
 		TextColor3 = Color3.fromRGB(190, 190, 200),
-		Text = "트리 광장 탈것 가게·여기서 구매, 팔면 70% · V키: 타기/내리기 · 숨으면 내림",
+		Text = "트리 광장 탈것 가게·여기서 구매, 팔면 70% · 탈것 버튼으로 내리기 [V] · 숨으면 내림",
 	})
 
 	local close = Instance.new("TextButton")
@@ -284,6 +284,10 @@ function MountPanel.start()
 	refresh()
 
 	openButton.Activated:Connect(function()
+		if player:GetAttribute("Mount") then
+			remote:FireServer("dismount") -- 버튼 글자가 "내리기"일 때는 바로 내림 (휴대폰엔 V키가 없음)
+			return
+		end
 		panel.Visible = not panel.Visible
 		if panel.Visible then
 			-- 다른 큰 창은 닫기 (겹치지 않게)

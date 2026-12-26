@@ -6,6 +6,8 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Touch = require(script.Parent.Touch)
+
 local player = Players.LocalPlayer
 
 local CarryController = {}
@@ -22,11 +24,15 @@ function CarryController.start()
 		return Enum.ContextActionResult.Sink
 	end
 
+	-- 휴대폰: 점프 버튼 위의 큰 버튼
+	local button = Touch.button("내려놓기", Color3.fromRGB(230, 120, 40), function()
+		dropRemote:FireServer()
+	end)
+
 	local function refresh()
+		button.Visible = Touch.enabled() and player:GetAttribute("CarryingItem") ~= nil
 		if player:GetAttribute("CarryingItem") then
-			ContextActionService:BindAction(ACTION, onAction, true, Enum.KeyCode.G, Enum.KeyCode.ButtonY)
-			ContextActionService:SetTitle(ACTION, "내려놓기")
-			ContextActionService:SetPosition(ACTION, UDim2.new(1, -170, 1, -170))
+			ContextActionService:BindAction(ACTION, onAction, false, Enum.KeyCode.G, Enum.KeyCode.ButtonY)
 		else
 			ContextActionService:UnbindAction(ACTION)
 		end

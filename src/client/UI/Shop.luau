@@ -1,5 +1,8 @@
 --[[
 	Shop: 로벅스 상점 화면. 왼쪽 아래 "🛒 상점" 버튼으로 열고 닫음.
+	- 낮은 가격부터 보여줌. 할인 표시는 작은 상품을 따로따로 살 때와 비교한 진짜 할인 (Monetization.worth)
+	- 실제 가격은 로블록스에서 다시 확인해서 표시 (나라별 가격이 다를 수 있음)
+
 	구매 창은 로블록스 기본 결제 창이 뜨고, 실제 지급은 서버(MonetizationService)가 함.
 ]]
 
@@ -120,7 +123,19 @@ function Shop.start()
 		})
 	end
 
-	local function row(name: string, description: string, robux: number, onBuy: () -> ()): TextButton
+	local function note(message: string)
+		order += 1
+		text(list, {
+			Size = UDim2.new(1, -10, 0, 16),
+			TextSize = 12,
+			Font = Enum.Font.Gotham,
+			TextColor3 = Color3.fromRGB(150, 150, 170),
+			Text = message,
+			LayoutOrder = order,
+		})
+	end
+
+	local function row(name: string, description: string, robux: number, onBuy: () -> (), worth: number?, percent: number?): (TextButton, TextLabel?)
 		order += 1
 		local frame = Instance.new("Frame")
 		frame.Size = UDim2.new(1, -10, 0, 64)
@@ -157,7 +172,46 @@ function Shop.start()
 		button.Parent = frame
 		corner(button, 8)
 		button.Activated:Connect(onBuy)
-		return button
+
+		-- 할인: 버튼 위에 줄 그은 가격과 할인율
+		local saleLabel: TextLabel? = nil
+		if worth and percent and percent > 0 then
+			button.Size = UDim2.fromOffset(120, 34)
+			button.Position = UDim2.new(1, -12, 0.5, 10)
+			button.BackgroundColor3 = Color3.fromRGB(226, 60, 70)
+			saleLabel = text(frame, {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -12, 0, 3),
+				Size = UDim2.fromOffset(120, 20),
+				TextSize = 14,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextColor3 = Color3.fromRGB(255, 214, 102),
+				RichText = true,
+				Text = string.format('<s><font color="#aaaabc">R$ %d</font></s>  -%d%%', worth, percent),
+			})
+		end
+		return button, saleLabel
+	end
+
+	-- 로블록스에 등록된 실제 가격으로 맞춤 (다르면 할인 표시는 숨김)
+	local function syncPrice(button: TextButton, saleLabel: TextLabel?, id: number, infoType: Enum.InfoType, robux: number)
+		if id == 0 then
+			return
+		end
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(id, infoType)
+			end)
+			local price = ok and info and info.PriceInRobux
+			if type(price) == "number" and price ~= robux then
+				if string.sub(button.Text, 1, 2) == "R$" then
+					button.Text = string.format("R$ %d", price)
+				end
+				if saleLabel then
+					saleLabel.Visible = false
+				end
+			end
+		end)
 	end
 
 	-- 상품 ID 를 아직 안 넣었을 때: Studio 에서는 테스트로 바로 지급, 실제 서버에서는 "준비 중"
@@ -174,7 +228,7 @@ function Shop.start()
 	end
 
 	header("영구 패스 (한 번 사면 계속)")
-	for _, pass in ipairs(Monetization.PASSES) do
+	for _, pass in ipairs(Monetization.byPrice(Monetization.PASSES)) do
 		passButtons[pass.key] = row(pass.name, pass.description, pass.robux, function()
 			if Monetization.hasPass(player, pass.key) then
 				return
@@ -186,13 +240,15 @@ function Shop.start()
 			status.Text = ""
 			MarketplaceService:PromptGamePassPurchase(player, pass.id)
 		end)
+		syncPrice(passButtons[pass.key], nil, pass.id, Enum.InfoType.GamePass, pass.robux)
 	end
 
 	header("아이템 (여러 번 구매 가능)")
-	for _, product in ipairs(Monetization.PRODUCTS) do
+	note("할인율은 작은 상품을 따로따로 살 때와 비교한 거예요")
+	for _, product in ipairs(Monetization.byPrice(Monetization.PRODUCTS)) do
 		local onceKey = "Bought_" .. product.key
-		local button
-		button = row(product.name, product.description, product.robux, function()
+		local button, saleLabel
+		button, saleLabel = row(product.name, product.description, product.robux, function()
 			if product.once and player:GetAttribute(onceKey) then
 				return
 			end
@@ -202,13 +258,17 @@ function Shop.start()
 			end
 			status.Text = ""
 			MarketplaceService:PromptProductPurchase(player, product.id)
-		end)
+		end, Monetization.worth(product), Monetization.discountPercent(product))
+		syncPrice(button, saleLabel, product.id, Enum.InfoType.Product, product.robux)
 		if product.once then
 			local function refreshOnce()
 				if player:GetAttribute(onceKey) then
 					button.Text = "구매 완료 ✓"
 					button.BackgroundColor3 = Color3.fromRGB(80, 80, 90)
 					button.AutoButtonColor = false
+					if saleLabel then
+						saleLabel.Visible = false
+					end
 				end
 			end
 			player:GetAttributeChangedSignal(onceKey):Connect(refreshOnce)

@@ -6,8 +6,9 @@
 ]]
 
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+
+local Touch = require(script.Parent.Parent.Touch)
 
 local ScreenFit = {}
 
@@ -48,7 +49,7 @@ function ScreenFit.start()
 
 	local function refresh()
 		local scale = currentScale()
-		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		local touch = Touch.enabled()
 		for uiScale, object in pairs(scales) do
 			uiScale.Scale = scale
 			local place = TOUCH_POSITIONS[object.Name]

@@ -35,6 +35,7 @@ Config.BUMP_IMMUNITY = 3 -- 물건을 든 직후 이 시간 동안은 부딪혀�
 Config.REPICKUP_COOLDOWN = 2 -- 떨어뜨린 사람은 이 시간 동안 못 주움 (부딪힌 사람에게 기회)
 Config.DROPPED_DESPAWN = 300 -- 길바닥에 떨어진 가구는 5분 뒤 사라짐
 
+Config.EXTRA_FURNITURE = 80 -- 📦 가구 자리 게임패스가 있으면 이만큼 더
 Config.MAX_FURNITURE = 120 -- 한 집에 놓을 수 있는 가구 수 (너무 많으면 휴대폰에서 느려짐)
 
 -- 가구 훔치기

@@ -1,0 +1,1 @@
+{"name":"house-shorts","private":true,"type":"module","scripts":{"voice":"powershell -NoProfile -ExecutionPolicy Bypass -File voice.ps1","still":"node render.mjs --stills","render":"node render.mjs"},"dependencies":{"@fontsource/black-han-sans":"^6.0.0","puppeteer-core":"^26.3.0","three":"^0.188.0"}}

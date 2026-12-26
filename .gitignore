@@ -9,3 +9,7 @@ sourcemap.json
 
 # Python
 __pycache__/
+
+# 쇼츠 만들기
+/tools/shorts/node_modules/
+/tools/shorts/out/

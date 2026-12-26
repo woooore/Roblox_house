@@ -108,6 +108,11 @@ function Minimap.start()
 	local shop = MapLayout.SELL_SHOP
 	icon(box(map, shop.x, shop.z, shop.sizeX, shop.sizeZ, Color3.fromRGB(60, 170, 90), 3), "💵", 12, 4)
 
+	-- 탈것 가게
+	for _, area in ipairs(MapLayout.MOUNT_SHOP) do
+		icon(box(map, area.x, area.z, area.sizeX, area.sizeZ, Color3.fromRGB(230, 150, 40), 3), "🦁", 12, 4)
+	end
+
 	-- 계절 광장 + 땅 색
 	local plaza = MapLayout.PLAZA
 	local plazaIcon = icon(box(map, plaza.x, plaza.z, plaza.sizeX, plaza.sizeZ, Color3.fromRGB(120, 150, 190), 3), "", 16, 4)

@@ -20,6 +20,7 @@ local MonetizationService = require(Services.MonetizationService)
 local PotionService = require(Services.PotionService)
 local DayNightService = require(Services.DayNightService)
 local MountService = require(Services.MountService)
+local MountShopService = require(Services.MountShopService)
 local SellService = require(Services.SellService)
 local PerkService = require(Services.PerkService)
 local EasterEggService = require(Services.EasterEggService)
@@ -44,7 +45,7 @@ local buyRemote = makeRemote("BuyConveyor") -- 클라 → 서버: 회전 마트 
 local decorateRemote = makeRemote("Decorate") -- 클라 → 서버: 집 꾸미기 (색 바꾸기, 스티커)
 local tintRemote = makeRemote("FurnitureTint") -- 양방향: 가구 🎨 색 고르기 창 열기 / 색 바꾸기
 local studioTestRemote = makeRemote("StudioTestProduct") -- Studio 테스트용 상품 바로 지급
-local mountRemote = makeRemote("Mount") -- 클라 → 서버: 🦁 탈것 사기/타기/내리기
+local mountRemote = makeRemote("Mount") -- 클라 → 서버: 🦁 탈것 사기/팔기/타기/내리기
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -72,6 +73,7 @@ PotionService.init(notify)
 MonetizationService.init(notify, studioTestRemote)
 DayNightService.init()
 MountService.init(notify, mountRemote)
+MountShopService.init()
 PerkService.init()
 EasterEggService.init()
 TestHouseService.init() -- 플레이어가 집터를 받기 전에 (Studio 에서만)
@@ -107,7 +109,7 @@ local function onPlayerAdded(player: Player)
 		player:SetAttribute("HouseStage", HouseService.getStage(plot))
 	end
 	sendHome(player)
-	notify(player, "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 마트에서 가구와 🦁 탈것을 코인으로 사보세요", "info")
+	notify(player, "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 마트에서 가구를, 그 옆 광장에서 🦁 탈것을 코인으로 사보세요", "info")
 
 	-- 📅 출석 보상
 	local reward, streak = DataService.claimDaily(player)

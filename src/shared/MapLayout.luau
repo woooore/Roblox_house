@@ -70,9 +70,9 @@ MapLayout.PLOTS = {
 	{ x = AVENUE_X + PLOT_OFFSET, z = 33, fx = -1, fz = 0 },
 } :: { PlotSpot }
 
--- 마을 한가운데 큰 마트 1곳 (가구 컨베이어 + 남쪽 🦁 탈것 코너)
+-- 마을 한가운데 큰 마트 1곳 (가구 컨베이어)
 MapLayout.MARTS = {
-	{ id = "sushi", name = "🍣 회전 가구 · 🦁 탈것 마트", x = 0, z = 0, sizeX = 150, sizeZ = 96 },
+	{ id = "sushi", name = "🍣 회전 가구 마트", x = 0, z = 0, sizeX = 150, sizeZ = 96 },
 } :: { Mart }
 
 -- 💵 가구 판매소 (마트 동쪽 옆 빈터)
@@ -80,6 +80,12 @@ MapLayout.SELL_SHOP = { x = 106, z = 0, sizeX = 36, sizeZ = 30 }
 
 -- 계절 광장 (마트 서쪽 옆 빈터. 크리스마스 트리, 벚나무 등 SeasonService 가 꾸밈)
 MapLayout.PLAZA = { x = -106, z = 0, sizeX = 36, sizeZ = 36 }
+
+-- 🦁 탈것 가게: 광장(트리) 남쪽·북쪽 진열대 두 줄 (MountShopService)
+MapLayout.MOUNT_SHOP = {
+	{ x = -106, z = 36, sizeX = 56, sizeZ = 14 },
+	{ x = -106, z = -36, sizeX = 56, sizeZ = 14 },
+}
 
 -- 🦆 비밀 장소 (이스터에그). 미니맵에는 일부러 안 그림
 MapLayout.SECRET = { x = -225, z = -140 }

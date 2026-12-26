@@ -1,7 +1,7 @@
 --[[
-	MountService: 🦁 탈것 사기 / 타기 / 내리기.
+	MountService: 🦁 탈것 사기 / 팔기 / 타기 / 내리기. (가게 건물은 MountShopService)
 
-	- 탈것은 코인으로 한 번 사면 계속 내 것 (PlayerData.Mounts 에 저장)
+	- 탈것은 코인으로 한 번 사면 계속 내 것 (PlayerData.Mounts 에 저장). 팔면 원래 가격의 70%
 	- 타면 캐릭터 밑에 탈것 모델이 붙고 (캐릭터 안에 넣어서 투명 물약도 같이 적용됨)
 	  Humanoid.HipHeight 를 올려서 등 위에 앉은 것처럼 보임
 	- 이동속도는 player Attribute "MountSpeed" → FurnitureService.applySpeed 가 곱해줌
@@ -147,7 +147,33 @@ local function buyMount(player: Player, def: Mounts.MountDef)
 	MountService.ride(player, def.id)
 end
 
--- 마트 탈것 코너(E키) 등 월드 상호작용용: 없으면 코인으로 구매 후 탑승, 있으면 타기/내리기
+-- 가진 탈것 팔기: 원래 가격의 Config.SELL_RATE 만큼 코인으로. 로벅스 전용 탈것은 못 팜
+function MountService.sell(player: Player, id: string)
+	local def = Mounts.get(id)
+	if not def then
+		return
+	end
+	if def.pass then
+		notify(player, "로벅스로 산 탈것은 팔 수 없어요", "fail")
+		return
+	end
+	local list = owned(player)
+	local index = table.find(list, def.id)
+	if not index then
+		notify(player, "아직 없는 탈것이에요", "fail")
+		return
+	end
+	if player:GetAttribute("Mount") == def.id then
+		MountService.dismount(player)
+	end
+	table.remove(list, index)
+	syncOwned(player)
+	local price = Config.sellPrice(def.price)
+	DataService.addMoney(player, price)
+	notify(player, string.format("💵 %s %s 판매 완료! +%s %s", def.emoji, def.name, Util.formatNumber(price), Config.CURRENCY_NAME), "success")
+end
+
+-- 탈것 가게(E키) 등 월드 상호작용용: 없으면 코인으로 구매 후 탑승, 있으면 타기/내리기
 function MountService.buyOrRide(player: Player, id: string)
 	local now = os.clock()
 	if now - (lastRequest[player] or 0) < 0.4 then
@@ -189,6 +215,8 @@ local function onRequest(player: Player, action: any, id: any)
 	end
 	if action == "buy" then
 		buyMount(player, def)
+	elseif action == "sell" then
+		MountService.sell(player, def.id)
 	elseif action == "ride" then
 		if not owns(player, def) then
 			notify(player, "아직 없는 탈것이에요. 먼저 사세요!", "fail")

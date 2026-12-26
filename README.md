@@ -35,7 +35,8 @@ src/
 │     ├─ PotionService     👻 투명·⚡ 스피드 물약 효과
 │     ├─ PerkService       👑 VIP 표시, 🌈 무지개 발자취
 │     ├─ EasterEggService  🦆 비밀 이스터에그 (기획서 3-5-4)
-│     ├─ MountService      🦁 탈것 사기·타기·내리기
+│     ├─ MountShopService  🦁 트리 광장 옆 탈것 가게 진열대
+│     ├─ MountService      🦁 탈것 사기·팔기·타기·내리기
 │     ├─ DayNightService   🌞 낮 / 🌙 밤 (밤엔 침입 수익 1.5배)
 │     ├─ MonetizationService 게임패스 확인, 개발자 상품 결제 지급
 │     ├─ FurnitureService  가구 들기/내려놓기/부딪히면 떨어뜨리기

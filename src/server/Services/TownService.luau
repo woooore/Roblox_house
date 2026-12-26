@@ -122,6 +122,11 @@ local function isBlocked(x: number, z: number, margin: number, plotMargin: numbe
 	if math.abs(x - plaza.x) < plaza.sizeX / 2 + margin and math.abs(z - plaza.z) < plaza.sizeZ / 2 + margin then
 		return true
 	end
+	for _, area in ipairs(MapLayout.MOUNT_SHOP) do
+		if math.abs(x - area.x) < area.sizeX / 2 + margin and math.abs(z - area.z) < area.sizeZ / 2 + margin then
+			return true
+		end
+	end
 	-- 비밀 장소 (나무는 따로 둘러 심음)
 	if math.abs(x - MapLayout.SECRET.x) < 15 and math.abs(z - MapLayout.SECRET.z) < 15 then
 		return true

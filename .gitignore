@@ -13,3 +13,6 @@ __pycache__/
 # 쇼츠 만들기
 /tools/shorts/node_modules/
 /tools/shorts/out/
+
+# 로블록스에 올릴 파일 (만들 때마다 새로 생김)
+/출시파일/

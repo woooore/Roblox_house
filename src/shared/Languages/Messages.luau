@@ -19,6 +19,7 @@ return {
 	{ "📅 출석 %d일째! +%s 코인 (매일 오면 7일까지 커져요)", "📅 Day {1} streak! +{2} coins (grows every day up to day 7)", "📅 ログイン{1}日目!+{2}コイン(毎日来ると7日目まで増える)", "📅 ¡Día {1} seguido! +{2} monedas (crece cada día hasta el día 7)", "📅 Dia {1} seguido! +{2} moedas (aumenta todo dia até o dia 7)", "📅 Hari ke-{1}! +{2} koin (bertambah tiap hari sampai hari ke-7)" },
 	{ "👀 [집주인 화면] %s", "👀 [Owner's view] {1}", "👀 [家主の画面] {1}", "👀 [Vista del dueño] {1}", "👀 [Visão do dono] {1}", "👀 [Layar pemilik] {1}" },
 	{ "심술쟁이 이웃", "Grumpy Neighbor", "いじわるな隣人", "Vecino gruñón", "Vizinho rabugento", "Tetangga Galak" },
+	{ "깐깐한 이웃", "Nosy Neighbor", "神経質な隣人", "Vecino quisquilloso", "Vizinho exigente", "Tetangga Cerewet" },
 
 	-- 들기 / 놓기 / 훔치기
 	{ "내려놓기", "Put Down", "置く", "Soltar", "Soltar", "Taruh" },

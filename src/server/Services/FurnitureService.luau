@@ -64,6 +64,7 @@ local tintRemote: RemoteEvent
 -- 다른 서비스(HideService 등)가 끼어들 수 있는 훅
 local createdHandlers: { (item: Item) -> () } = {}
 local removedHandlers: { (item: Item) -> () } = {}
+local stealStartHandlers: { (player: Player, item: Item) -> () } = {}
 local pickupGuards: { (player: Player, item: Item) -> boolean } = {}
 
 local HALF_PI = math.pi / 2
@@ -567,6 +568,11 @@ local function createItem(def: FurnitureCatalog.ItemDef, tint: string?): Item
 	prompt.Triggered:Connect(function(player)
 		onPickupRequest(player, item)
 	end)
+	stealPrompt.PromptButtonHoldBegan:Connect(function(player)
+		for _, handler in ipairs(stealStartHandlers) do
+			handler(player, item)
+		end
+	end)
 	stealPrompt.Triggered:Connect(function(player)
 		onPickupRequest(player, item)
 	end)
@@ -617,6 +623,11 @@ end
 -- 가구가 사라지기 직전에 호출됨
 function FurnitureService.onItemRemoved(handler: (item: Item) -> ())
 	table.insert(removedHandlers, handler)
+end
+
+-- 누가 남의 가구에 "훔치기" 버튼을 누르기 시작하면 호출됨 (아직 든 건 아님)
+function FurnitureService.onStealStart(handler: (player: Player, item: Item) -> ())
+	table.insert(stealStartHandlers, handler)
 end
 
 -- 누가 가구를 들려고 할 때 호출됨. false를 반환하면 못 들게 막음

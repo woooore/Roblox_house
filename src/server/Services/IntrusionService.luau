@@ -67,6 +67,15 @@ local function getRoot(player: Player): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- 이 집을 지키는 몸들. 컴퓨터 이웃(NeighborService)은 여러 명일 수 있음
+local function getOwnerRoots(owner: any): { BasePart }
+	if type(owner) == "table" then
+		return owner.getRoots()
+	end
+	local root = getRoot(owner)
+	return if root then { root } else {}
+end
+
 local function setIntruding(player: Player, state: State, plot: PlotService.Plot?)
 	state.plot = plot
 	state.pending = 0
@@ -204,13 +213,15 @@ local function tickPlayer(player: Player, dt: number)
 	-- 🔥 집주인도 집 안에 같이 있는 동안에는 경험치 2배 (숨어 있어도 적용)
 	-- 마당 가구에 숨었을 때는 집주인이 집터 안 어디든 있으면 적용
 	local ownerPlayer = owner :: Player
-	local ownerRoot = getRoot(ownerPlayer)
+	local ownerRoots = getOwnerRoots(ownerPlayer)
 	local homeStage = state.plot.model:GetAttribute("HouseStage") or 0
 	local ownerHome = false
-	if ownerRoot and inBuilding then
-		ownerHome = HouseStages.isInside(homeStage, state.plot.cframe, ownerRoot.Position)
-	elseif ownerRoot and hidden then
-		ownerHome = PlotService.getPlotAt(ownerRoot.Position) == state.plot
+	for _, ownerRoot in ipairs(ownerRoots) do
+		if inBuilding then
+			ownerHome = ownerHome or HouseStages.isInside(homeStage, state.plot.cframe, ownerRoot.Position)
+		elseif hidden then
+			ownerHome = ownerHome or PlotService.getPlotAt(ownerRoot.Position) == state.plot
+		end
 	end
 	local ownerMult = if ownerHome then Config.OWNER_HOME_XP_MULT else 1
 	-- 집주인이 문 앞을 들락날락해도 알림이 도배되지 않게 15초에 한 번만
@@ -227,8 +238,11 @@ local function tickPlayer(player: Player, dt: number)
 	if player:GetAttribute("Hidden") then
 		return
 	end
-	if ownerRoot and (ownerRoot.Position - root.Position).Magnitude <= Config.CATCH_DISTANCE then
-		caught(player, state, ownerPlayer)
+	for _, ownerRoot in ipairs(ownerRoots) do
+		if (ownerRoot.Position - root.Position).Magnitude <= Config.CATCH_DISTANCE then
+			caught(player, state, ownerPlayer)
+			return
+		end
 	end
 end
 

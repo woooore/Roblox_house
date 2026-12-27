@@ -1,13 +1,15 @@
 --[[
-	NeighborService: 🤖 컴퓨터가 움직이는 이웃 "심술쟁이 이웃". 혼자 들어온 사람도 훔치고 숨고 도망칠 수 있게 함.
+	NeighborService: 🤖 컴퓨터가 움직이는 이웃 두 명. 혼자 들어온 사람도 훔치고 숨고 도망칠 수 있게 함.
 
 	- 빈 집터 하나에 15단계 집을 짓고 가구를 놓아둠. 진짜 플레이어처럼 걸어다니는 몸이 있음
-	- 하는 일:
-	  · 평소: 집 안(1~3층)과 마당을 돌아다니고, 가끔 가구를 조사함
-	  · 외출: 1~2분마다 마을로 산책을 나감 → 이때가 훔치기 좋은 기회
-	  · 알림벨: 누가 집에 들어오면 조금 뒤 확인하러 옴 (외출 중이면 돌아옴)
-	  · 추격: 도둑이 눈에 보이면 쫓아가고, 몸에 닿으면 잡음 (잡는 판정은 IntrusionService 가 진짜 집주인과 똑같이 함)
-	  · 수색: 도둑을 놓치면 근처 숨을 곳을 두 군데까지 조사하고 포기함
+	- 평소: 집 안(1~3층)과 마당을 돌아다니고 가끔 가구를 조사함. 1~2분마다 한 명씩 마을로 산책을 나감
+	- 역할 나누기 (dispatch):
+	  · 누가 우리 가구를 들면 → 가까운 한 명이 하던 일을 멈추고 어디까지든 쫓아감 (안 보여도 앎)
+	  · 도둑이 자기 집터에 도착하거나 가구를 되찾으면 → 뛰어서 돌아와 하던 일을 계속함
+	  · 그동안 다른 한 명은 숨을 곳을 뒤짐. 도둑이 두 명이면 한 명씩 맡음
+	- 훔치기 버튼을 누르기 시작하면 근처 이웃이 듣고 달려옴. 알림벨이 울려도 한 명이 확인하러 옴
+	- 빈손 도둑은 눈에 보일 때만 쫓고, 놓치면 근처 숨을 곳을 세 군데까지 조사함
+	- 몸에 닿으면 잡힘 (판정은 IntrusionService 가 진짜 집주인과 똑같이 함)
 	- 도둑보다 살짝 느려서 빈손이면 도망칠 수 있고, 무거운 가구를 들면 잡힘 (Config.NEIGHBOR_CHASE_RATE)
 	- 훔쳐 간 가구는 시간이 지나면 다시 채워짐 (비쌀수록 오래 걸림)
 	- 집터가 모자라면(12명이 다 차면) 이사를 가고, 자리가 나면 돌아옴
@@ -39,9 +41,9 @@ local STAGE = 14 -- 15단계 집 (0부터 셈). 가구 자리가 이 집 크기�
 local TICK = 0.1
 local SIGHT = 45 -- 이 거리 안에서 앞에 보이면 알아챔
 local HEAR = 9 -- 이 거리 안이면 등 뒤에 있어도 알아챔
-local LEASH = 75 -- 훔친 가구를 든 도둑을 집에서 이만큼까지 쫓아감
-local WALK_SPEED = 9
-local HURRY_SPEED = 15 -- 알림벨을 듣고 올 때
+local STEAL_HEAR = 40 -- 이 거리 안(같은 층)에서 훔치기 시작하면 소리를 듣고 옴
+local WALK_SPEED = 11
+local HURRY_SPEED = 21 -- 확인하러 갈 때, 쫓다가 집으로 돌아올 때
 
 -- { 가구 id, 층, x, z, 회전(도) } — 집 건물 가운데 기준 (앞 = -z)
 local INSIDE = {
@@ -88,6 +90,29 @@ local TOWN = {
 	Vector3.new(106, 3, 21),
 }
 
+-- 이웃 두 명의 생김새
+type Look = { name: string, skin: Color3, shirt: Color3, pants: Color3, hat: Color3, band: Color3, mustache: boolean }
+local LOOKS: { Look } = {
+	{
+		name = "심술쟁이 이웃", -- 집주인 (간판에 나오는 이름)
+		skin = Color3.fromRGB(234, 184, 146),
+		shirt = Color3.fromRGB(200, 70, 60),
+		pants = Color3.fromRGB(45, 65, 120),
+		hat = Color3.fromRGB(230, 200, 120),
+		band = Color3.fromRGB(180, 50, 45),
+		mustache = true,
+	},
+	{
+		name = "깐깐한 이웃",
+		skin = Color3.fromRGB(204, 142, 105),
+		shirt = Color3.fromRGB(70, 140, 95),
+		pants = Color3.fromRGB(90, 70, 55),
+		hat = Color3.fromRGB(120, 85, 160),
+		band = Color3.fromRGB(245, 220, 120),
+		mustache = false, -- 대신 안경
+	},
+}
+
 type Body = {
 	model: Model,
 	humanoid: Humanoid,
@@ -104,15 +129,46 @@ type Slot = {
 	missingAt: number?,
 }
 
-local neighbor: any = nil
+-- 쫓는 것보다 덜 급한 할 일: 확인하러 가기(goal) / 가구 조사하기(item)
+type Errand = { goal: Vector3?, item: FurnitureService.Item? }
+
+-- 이웃 한 명의 몸과 머릿속
+type Guard = {
+	look: Look,
+	body: Body?,
+	-- 길
+	route: { PathWaypoint },
+	routeIndex: number,
+	plannedAt: number,
+	progressPos: Vector3,
+	progressAt: number,
+	stuckCount: number,
+	failures: number, -- 길을 못 찾은 횟수 (연속)
+	-- 할 일
+	orders: number, -- 할 일이 새로 바뀔 때마다 1씩 커짐 (길을 계산하던 중이면 그 길은 버림)
+	target: Player?, -- 쫓는 중인 도둑 (한 도둑은 한 명만 맡음)
+	lastSeen: Vector3,
+	seenAt: number,
+	errands: { Errand }, -- 돌아다니기보다 먼저 할 일
+	current: Errand?,
+	walking: boolean,
+	pauseUntil: number,
+	away: boolean, -- 마을에 산책 나가 있는지
+	townLeft: number,
+	tripAt: number,
+}
+
+local owner: any = nil -- 가짜 집주인 (두 이웃이 같이 사는 집)
 local plot: PlotService.Plot? = nil
-local body: Body? = nil
+local guards: { Guard } = {}
 local slots: { Slot } = {}
 local ghosts: { [FurnitureService.Item]: boolean } = {} -- 자리를 새 가구로 채운 뒤에 되찾은 옛 가구 (돌아오면 치움)
+local alertAt: number? = nil -- 이 시각에 알림벨을 확인하러 감
+local warnedAt: { [Player]: number } = {}
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
 
 function NeighborService.isNeighbor(player: any): boolean
-	return neighbor ~= nil and player == neighbor
+	return owner ~= nil and player == owner
 end
 
 local function randomBetween(low: number, high: number): number
@@ -129,7 +185,7 @@ local ANIMATIONS = { -- 로블록스 기본 동작
 	run = "rbxassetid://507767714",
 }
 
--- 머리에 붙이는 장식 (밀짚모자, 콧수염, 눈썹)
+-- 머리에 붙이는 장식 (모자, 콧수염, 안경, 눈썹)
 local function attach(head: BasePart, size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?)
 	local part = Instance.new("Part")
 	part.Name = "Deco"
@@ -150,17 +206,39 @@ local function attach(head: BasePart, size: Vector3, offset: CFrame, color: Colo
 	part.Parent = head
 end
 
-local function createModel(): Model?
-	local skin = Color3.fromRGB(234, 184, 146)
-	local shirt = Color3.fromRGB(200, 70, 60)
-	local pants = Color3.fromRGB(45, 65, 120)
+local function decorate(head: BasePart, look: Look)
+	local dark = Color3.fromRGB(70, 45, 30)
+	local top = head.Size.Y / 2
+	local front = -head.Size.Z / 2
+	local upright = CFrame.Angles(0, 0, math.pi / 2) -- 원기둥 세우기
+	attach(head, Vector3.new(0.15, 2.6, 2.6), CFrame.new(0, top - 0.1, 0) * upright, look.hat, Enum.PartType.Cylinder)
+	attach(head, Vector3.new(0.6, 1.4, 1.4), CFrame.new(0, top + 0.25, 0) * upright, look.hat, Enum.PartType.Cylinder)
+	attach(head, Vector3.new(0.18, 1.45, 1.45), CFrame.new(0, top + 0.08, 0) * upright, look.band, Enum.PartType.Cylinder)
+	if look.mustache then
+		attach(head, Vector3.new(0.7, 0.16, 0.12), CFrame.new(0, -0.1, front), dark)
+		attach(head, Vector3.new(0.35, 0.1, 0.1), CFrame.new(-0.22, 0.32, front) * CFrame.Angles(0, 0, math.rad(20)), dark)
+		attach(head, Vector3.new(0.35, 0.1, 0.1), CFrame.new(0.22, 0.32, front) * CFrame.Angles(0, 0, math.rad(-20)), dark)
+	else
+		local black = Color3.fromRGB(25, 25, 30)
+		for _, x in ipairs({ -0.24, 0.24 }) do -- 안경: 네모 테두리 두 개
+			for _, y in ipairs({ -0.02, 0.28 }) do
+				attach(head, Vector3.new(0.38, 0.06, 0.1), CFrame.new(x, y, front - 0.02), black)
+			end
+			for _, dx in ipairs({ -0.16, 0.16 }) do
+				attach(head, Vector3.new(0.06, 0.34, 0.1), CFrame.new(x + dx, 0.13, front - 0.02), black)
+			end
+		end
+	end
+end
+
+local function createModel(look: Look): Model?
 	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = skin
-	description.LeftArmColor = skin
-	description.RightArmColor = skin
-	description.TorsoColor = shirt
-	description.LeftLegColor = pants
-	description.RightLegColor = pants
+	description.HeadColor = look.skin
+	description.LeftArmColor = look.skin
+	description.RightArmColor = look.skin
+	description.TorsoColor = look.shirt
+	description.LeftLegColor = look.pants
+	description.RightLegColor = look.pants
 
 	local ok, result = pcall(function()
 		return (Players :: any):CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
@@ -177,21 +255,30 @@ local function createModel(): Model?
 	return result
 end
 
-local function removeBody()
-	local old = body
-	body = nil
-	if neighbor then
-		neighbor.Character = nil
+-- 집주인 몸은 하나만 등록할 수 있어서, 첫 번째로 살아 있는 이웃을 등록해 둠
+local function refreshCharacter()
+	owner.Character = nil
+	for _, guard in ipairs(guards) do
+		if guard.body then
+			owner.Character = guard.body.model
+			return
+		end
 	end
+end
+
+local function removeBody(guard: Guard)
+	local old = guard.body
+	guard.body = nil
+	refreshCharacter()
 	if old then
 		old.model:Destroy()
 	end
 end
 
 -- 집 현관 앞에 몸을 만듦. 못 만들면 false
-local function spawnBody(): boolean
+local function spawnBody(guard: Guard): boolean
 	local home = plot
-	local model = createModel() -- 여기서 잠깐 기다릴 수 있음
+	local model = createModel(guard.look) -- 여기서 잠깐 기다릴 수 있음
 	if not model then
 		return false
 	end
@@ -204,9 +291,9 @@ local function spawnBody(): boolean
 	end
 	model.Name = "Neighbor"
 	model.PrimaryPart = root
-	local animate = model:FindFirstChild("Animate")
-	if animate then
-		animate:Destroy()
+	local script = model:FindFirstChild("Animate")
+	if script then
+		script:Destroy()
 	end
 
 	-- 안 쓰러지고, 의자에 안 앉게
@@ -218,18 +305,7 @@ local function spawnBody(): boolean
 	for _, state in ipairs({ Enum.HumanoidStateType.Seated, Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll }) do
 		humanoid:SetStateEnabled(state, false)
 	end
-
-	local straw = Color3.fromRGB(230, 200, 120)
-	local dark = Color3.fromRGB(70, 45, 30)
-	local top = head.Size.Y / 2
-	local front = -head.Size.Z / 2
-	local upright = CFrame.Angles(0, 0, math.pi / 2) -- 원기둥 세우기
-	attach(head, Vector3.new(0.15, 2.6, 2.6), CFrame.new(0, top - 0.1, 0) * upright, straw, Enum.PartType.Cylinder)
-	attach(head, Vector3.new(0.6, 1.4, 1.4), CFrame.new(0, top + 0.25, 0) * upright, straw, Enum.PartType.Cylinder)
-	attach(head, Vector3.new(0.18, 1.45, 1.45), CFrame.new(0, top + 0.08, 0) * upright, Color3.fromRGB(180, 50, 45), Enum.PartType.Cylinder)
-	attach(head, Vector3.new(0.7, 0.16, 0.12), CFrame.new(0, -0.1, front), dark)
-	attach(head, Vector3.new(0.35, 0.1, 0.1), CFrame.new(-0.22, 0.32, front) * CFrame.Angles(0, 0, math.rad(20)), dark)
-	attach(head, Vector3.new(0.35, 0.1, 0.1), CFrame.new(0.22, 0.32, front) * CFrame.Angles(0, 0, math.rad(-20)), dark)
+	decorate(head, guard.look)
 
 	-- 머리 위 이름 + 상태 표시
 	local gui = Instance.new("BillboardGui")
@@ -251,9 +327,11 @@ local function spawnBody(): boolean
 		return result
 	end
 	local face = label(0.6, 0, "")
-	label(0.38, 0.62, neighbor.DisplayName)
+	label(0.38, 0.62, guard.look.name)
 
-	model:PivotTo(PlotService.getSpawnCFrame(home))
+	-- 두 명이 겹치지 않게 옆으로 조금 벌려서 세움
+	local side = if guard == guards[1] then -3 else 3
+	model:PivotTo(PlotService.getSpawnCFrame(home) * CFrame.new(side, 0, 0))
 	model.Parent = Workspace
 	pcall(function()
 		root:SetNetworkOwner(nil) -- 옆에 온 플레이어 컴퓨터가 아니라 서버가 움직이게
@@ -275,15 +353,15 @@ local function spawnBody(): boolean
 		end
 	end
 
-	body = { model = model, humanoid = humanoid, root = root, face = face, tracks = tracks, playing = nil }
-	neighbor.Character = model -- 이제부터 IntrusionService 가 진짜 집주인처럼 "닿으면 잡힘"을 판정함
+	guard.body = { model = model, humanoid = humanoid, root = root, face = face, tracks = tracks, playing = nil }
+	refreshCharacter()
 	return true
 end
 
 local function animate(me: Body)
 	local velocity = me.root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local speed = velocity.Magnitude
-	local name = if speed < 0.7 then "idle" elseif speed < 11 then "walk" else "run"
+	local name = if speed < 0.7 then "idle" elseif speed < 13 then "walk" else "run"
 	if me.playing ~= name then
 		for other, track in pairs(me.tracks) do
 			if other == name then
@@ -304,75 +382,68 @@ end
 -- 길찾기
 ----------------------------------------------------------------
 
-local route: { PathWaypoint } = {}
-local routeIndex = 1
-local plannedAt = 0
-local progressPos = Vector3.zero
-local progressAt = 0
-local stuckCount = 0
-
-local function stopWalking(me: Body)
-	route = {}
-	routeIndex = 1
-	me.humanoid:MoveTo(me.root.Position)
-end
-
--- 목적지까지 길을 계산. 못 가는 곳이면 false (계산하는 동안 잠깐 기다릴 수 있음)
-local function plan(me: Body, goal: Vector3): boolean
+-- 목적지까지 길을 계산 (계산하는 동안 잠깐 기다릴 수 있음).
+-- 못 가는 곳이거나, 기다리는 사이에 할 일이 바뀌었으면 false
+local function plan(guard: Guard, me: Body, goal: Vector3): boolean
+	local orders = guard.orders
 	local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 4 })
 	local ok = pcall(function()
 		path:ComputeAsync(me.root.Position, goal)
 	end)
-	plannedAt = os.clock()
-	if not ok or path.Status ~= Enum.PathStatus.Success or body ~= me then
+	if guard.body ~= me or guard.orders ~= orders then
 		return false
 	end
-	route = path:GetWaypoints()
-	routeIndex = 2 -- 1번은 지금 서 있는 자리
+	guard.plannedAt = os.clock()
+	if not ok or path.Status ~= Enum.PathStatus.Success then
+		return false
+	end
+	guard.route = path:GetWaypoints()
+	guard.routeIndex = 2 -- 1번은 지금 서 있는 자리
 	return true
 end
 
 -- 끼어 있으면 뛰어 보고, 계속 끼면 현관 앞으로 옮김. 끼었으면 true
-local function checkStuck(me: Body): boolean
+local function checkStuck(guard: Guard, me: Body): boolean
 	local now = os.clock()
-	if (me.root.Position - progressPos).Magnitude > 1.5 then
-		progressPos = me.root.Position
-		progressAt = now
+	if (me.root.Position - guard.progressPos).Magnitude > 1.5 then
+		guard.progressPos = me.root.Position
+		guard.progressAt = now
 		return false
 	end
-	if now - progressAt < 1.5 then
+	if now - guard.progressAt < 1.5 then
 		return false
 	end
-	progressAt = now
-	stuckCount += 1
+	guard.progressAt = now
+	guard.stuckCount += 1
 	me.humanoid.Jump = true
-	if stuckCount >= 5 and plot then
-		stuckCount = 0
+	if guard.stuckCount >= 5 and plot then
+		guard.stuckCount = 0
 		me.model:PivotTo(PlotService.getSpawnCFrame(plot))
 	end
 	return true
 end
 
 -- 길을 따라 한 걸음. "arrived" 도착 | "moving" 가는 중 | "stuck" 끼어서 길을 다시 찾아야 함
-local function follow(me: Body): string
+local function follow(guard: Guard, me: Body): string
+	local reach = math.clamp(me.humanoid.WalkSpeed * 0.12, 2, 3.5) -- 빠를수록 미리 다음 점으로
 	while true do
-		local waypoint = route[routeIndex]
+		local waypoint = guard.route[guard.routeIndex]
 		if not waypoint then
-			stuckCount = 0
+			guard.stuckCount = 0
 			return "arrived"
 		end
 		local offset = waypoint.Position - me.root.Position
-		if Vector3.new(offset.X, 0, offset.Z).Magnitude > 2 or math.abs(offset.Y) > 5 then
+		if Vector3.new(offset.X, 0, offset.Z).Magnitude > reach or math.abs(offset.Y) > 5 then
 			me.humanoid:MoveTo(waypoint.Position)
 			break
 		end
-		routeIndex += 1
-		local nextPoint = route[routeIndex]
+		guard.routeIndex += 1
+		local nextPoint = guard.route[guard.routeIndex]
 		if nextPoint and nextPoint.Action == Enum.PathWaypointAction.Jump then
 			me.humanoid.Jump = true
 		end
 	end
-	return if checkStuck(me) then "stuck" else "moving"
+	return if checkStuck(guard, me) then "stuck" else "moving"
 end
 
 ----------------------------------------------------------------
@@ -388,22 +459,35 @@ local function getRoot(player: Player): BasePart?
 	return (character :: Model):FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- 두 곳 사이에 벽이 없는지. furniture = true 면 가구에 막히는 것도 봄 (곧장 걸어갈 수 있는지)
-local function isClear(home: PlotService.Plot, from: Vector3, to: Vector3, furniture: boolean): boolean
-	local obstacles: { Instance } = {}
+-- 두 곳 사이에 우리 집 벽이 없는지 (눈에 보이는지)
+local function hasSight(home: PlotService.Plot, from: Vector3, to: Vector3): boolean
 	local house = home.model:FindFirstChild("House")
-	if house then
-		table.insert(obstacles, house)
-	end
-	if furniture then
-		local folder = Workspace:FindFirstChild("Furniture")
-		if folder then
-			table.insert(obstacles, folder)
-		end
+	if not house then
+		return true
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = obstacles
+	params.FilterDescendantsInstances = { house }
+	return Workspace:Raycast(from, to - from, params) == nil
+end
+
+-- 곧장 걸어갈 수 있는지 (벽·가구 등 부딪히는 게 없는지)
+local function canWalkStraight(from: Vector3, to: Vector3): boolean
+	local bodies: { Instance } = {}
+	for _, guard in ipairs(guards) do
+		if guard.body then
+			table.insert(bodies, guard.body.model)
+		end
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(bodies, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = bodies
+	params.RespectCanCollide = true
 	return Workspace:Raycast(from, to - from, params) == nil
 end
 
@@ -424,59 +508,103 @@ local function canSee(me: Body, home: PlotService.Plot, player: Player, alert: b
 	if offset.Magnitude > HEAR and not alert and me.root.CFrame.LookVector:Dot(offset.Unit) < 0.1 then
 		return false -- 등 뒤
 	end
-	return isClear(home, me.root.Position, root.Position, false)
+	return hasSight(home, me.root.Position, root.Position)
 end
 
--- 우리 집 가구를 들고 도망가는 중인지
-local function isCarryingOurs(home: PlotService.Plot, player: Player): boolean
+-- 우리 집 가구를 들고 도망가는 중인지. 자기 집터에 도착했으면 놓친 것으로 봄
+local function isCarryingOurs(player: Player): boolean
 	local item = FurnitureService.getCarried(player)
+	if not item or item.ownerUserId ~= USER_ID then
+		return false
+	end
 	local root = getRoot(player)
-	return item ~= nil and item.ownerUserId == USER_ID and root ~= nil and (root.Position - home.cframe.Position).Magnitude <= LEASH
+	if not root then
+		return false
+	end
+	local under = PlotService.getPlotAt(root.Position)
+	return under == nil or under.owner ~= player
 end
 
--- 지금 쫓아야 하는 사람들
-local function findThieves(home: PlotService.Plot): { Player }
-	local thieves = IntrusionService.getIntruders(home)
-	for _, player in ipairs(Players:GetPlayers()) do
-		if not table.find(thieves, player) and isCarryingOurs(home, player) then
-			table.insert(thieves, player)
+local function isThief(home: PlotService.Plot, player: Player): boolean
+	return isCarryingOurs(player) or table.find(IntrusionService.getIntruders(home), player) ~= nil
+end
+
+-- 이 도둑을 쫓는 이웃
+local function chaserOf(thief: Player): Guard?
+	for _, guard in ipairs(guards) do
+		if guard.target == thief then
+			return guard
 		end
 	end
-	return thieves
+	return nil
 end
 
 ----------------------------------------------------------------
 -- 생각하기
 ----------------------------------------------------------------
 
-type Errand = { kind: string, goal: Vector3?, item: FurnitureService.Item? } -- kind: "look" | "search"
+local function nextTrip(): number
+	return os.clock() + randomBetween(Config.NEIGHBOR_HOME_MIN, Config.NEIGHBOR_HOME_MAX)
+end
 
-local target: Player? = nil
-local lastSeen = Vector3.zero
-local seenAt = 0
-local errands: { Errand } = {} -- 하던 일보다 먼저 할 일 (확인하러 가기, 조사하기)
-local current: Errand? = nil
-local walking = false
-local pauseUntil = 0
-local alertAt: number? = nil -- 이 시각에 알림벨을 확인하러 감
-local away = false -- 마을에 산책 나가 있는지
-local townLeft = 0
-local tripAt = 0
-local warnedAt: { [Player]: number } = {}
-local failures = 0 -- 길을 못 찾은 횟수 (연속)
+local function resetBrain(guard: Guard)
+	guard.orders += 1
+	guard.route = {}
+	guard.routeIndex = 1
+	guard.plannedAt = 0
+	guard.progressPos = Vector3.zero
+	guard.progressAt = os.clock()
+	guard.stuckCount = 0
+	guard.failures = 0
+	guard.target = nil
+	guard.errands = {}
+	guard.current = nil
+	guard.walking = false
+	guard.pauseUntil = 0
+	guard.away = false
+	guard.townLeft = 0
+	guard.tripAt = nextTrip()
+end
 
-local function resetBrain()
-	target = nil
-	errands = {}
-	current = nil
-	walking = false
+-- 하던 일을 멈추고 새 할 일을 줌
+local function interrupt(guard: Guard, errands: { Errand })
+	guard.orders += 1
+	guard.errands = errands
+	guard.current = nil
+	guard.walking = false
+	guard.route = {}
+	guard.pauseUntil = 0
+	guard.away = false
+end
+
+local function startChase(guard: Guard, thief: Player)
+	local now = os.clock()
+	interrupt(guard, {})
+	guard.target = thief
+	guard.lastSeen = (getRoot(thief) :: BasePart).Position
+	guard.seenAt = now
+	guard.plannedAt = 0
+	guard.progressAt = now
 	alertAt = nil
-	away = false
-	pauseUntil = 0
-	route = {}
-	stuckCount = 0
-	progressAt = os.clock()
-	tripAt = os.clock() + randomBetween(Config.NEIGHBOR_HOME_MIN, Config.NEIGHBOR_HOME_MAX)
+	if now - (warnedAt[thief] or -math.huge) > 8 then
+		warnedAt[thief] = now
+		notify(thief, string.format("%s님에게 들켰어요! 도망쳐요! 🏃", guard.look.name), "fail")
+	end
+end
+
+-- 가장 가까운 이웃. accept 가 false 를 돌려준 이웃은 뺌
+local function nearestGuard(position: Vector3, accept: (guard: Guard) -> boolean): Guard?
+	local best: Guard? = nil
+	local bestDistance = math.huge
+	for _, guard in ipairs(guards) do
+		if guard.body and accept(guard) then
+			local distance = (guard.body.root.Position - position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = guard, distance
+			end
+		end
+	end
+	return best
 end
 
 -- 집 안(가끔 마당)의 아무 곳
@@ -518,216 +646,289 @@ local function hideSpots(home: PlotService.Plot, near: Vector3?): { FurnitureSer
 end
 
 -- 가구의 네 방향 중 걸어갈 수 있는 옆자리로 길을 잡음
-local function planToItem(me: Body, item: FurnitureService.Item): boolean
+local function planToItem(guard: Guard, me: Body, item: FurnitureService.Item): boolean
 	local cf = item.model:GetPivot()
 	local x, z = item.def.size.X / 2 + 2.5, item.def.size.Z / 2 + 2.5
 	local y = 3 - item.def.size.Y / 2
+	local orders = guard.orders
 	for _, offset in ipairs({ Vector3.new(0, y, -z), Vector3.new(x, y, 0), Vector3.new(-x, y, 0), Vector3.new(0, y, z) }) do
-		if plan(me, cf:PointToWorldSpace(offset)) then
+		if plan(guard, me, cf:PointToWorldSpace(offset)) then
 			return true
 		end
-		if body ~= me then
+		if guard.body ~= me or guard.orders ~= orders then
 			return false
 		end
 	end
 	return false
 end
 
--- 도둑을 놓침 → 마지막으로 본 곳에 가서, 근처 숨을 곳을 두 군데까지 조사
-local function startSearch(home: PlotService.Plot)
-	target = nil
-	current = nil
-	walking = false
-	errands = { { kind = "look", goal = lastSeen } }
-	local spots = hideSpots(home, lastSeen)
-	for i = 1, math.min(#spots, 2) do
-		table.insert(errands, { kind = "search", item = spots[i] })
-	end
-end
-
-local function chase(me: Body, home: PlotService.Plot, thief: Player)
-	local now = os.clock()
-	local root = getRoot(thief)
-	if not root or not (table.find(IntrusionService.getIntruders(home), thief) or isCarryingOurs(home, thief)) then
-		-- 도망쳤거나 이미 잡음
-		target = nil
-		current = nil
-		walking = false
-		pauseUntil = now + 1.5
-		stopWalking(me)
-		return
-	end
-	if canSee(me, home, thief, true) then
-		seenAt = now
-		lastSeen = root.Position
-	elseif isConcealed(thief) or now - seenAt > 2.5 then
-		startSearch(home)
-		return
-	end
-
-	-- 우리 가구를 들고 있으면 부딪혀서 떨어뜨리고 제자리로 가져다 놓음
-	if isCarryingOurs(home, thief) and (root.Position - me.root.Position).Magnitude <= Config.BUMP_DISTANCE then
-		local item = FurnitureService.bumpBy(thief, neighbor.DisplayName)
-		if item then
-			for _, slot in ipairs(slots) do
-				if slot.item == item then
-					FurnitureService.moveTo(neighbor, item, home, slot.entry)
-				end
+-- 도둑을 놓침 → 마지막으로 본 곳에 가서, 근처 숨을 곳을 몇 군데 조사
+local function startSearch(guard: Guard, home: PlotService.Plot, thief: Player)
+	local spots = hideSpots(home, guard.lastSeen)
+	-- 눈앞에서 숨었으면 어디로 들어갔는지 눈치챌 때도 있음
+	local hidingIn = HideService.getHidingModel(thief)
+	if hidingIn and os.clock() - guard.seenAt < 1 and math.random() < Config.NEIGHBOR_GUESS_CHANCE then
+		for index, item in ipairs(spots) do
+			if item.model == hidingIn then
+				spots[1], spots[index] = spots[index], spots[1]
+				break
 			end
 		end
+	end
+	local errands: { Errand } = { { goal = guard.lastSeen } }
+	for i = 1, math.min(#spots, 3) do
+		table.insert(errands, { item = spots[i] })
+	end
+	guard.target = nil
+	interrupt(guard, errands)
+end
+
+-- 쫓던 일이 끝남 (잡았거나, 도둑이 자기 집에 가져갔거나, 되찾음) → 멀리 나와 있으면 뛰어서 돌아감
+local function endChase(guard: Guard, me: Body, home: PlotService.Plot)
+	guard.target = nil
+	me.humanoid:MoveTo(me.root.Position)
+	local far = PlotService.getPlotAt(me.root.Position) ~= home
+	interrupt(guard, if far then { { goal = hallPoint(home) } } else {})
+	guard.pauseUntil = os.clock() + 0.6
+	guard.tripAt = math.max(guard.tripAt, os.clock() + 30)
+end
+
+local function chase(guard: Guard, me: Body, home: PlotService.Plot, thief: Player)
+	local now = os.clock()
+	local orders = guard.orders
+	local root = getRoot(thief)
+	if not root or not isThief(home, thief) then
+		endChase(guard, me, home)
+		return
+	end
+	local carrying = isCarryingOurs(thief)
+	if isConcealed(thief) then
+		startSearch(guard, home, thief)
+		return
+	elseif carrying or canSee(me, home, thief, true) then
+		guard.seenAt = now -- 우리 가구를 들고 있으면 안 보여도 어디 있는지 앎
+		guard.lastSeen = root.Position
+	elseif now - guard.seenAt > 3 then
+		startSearch(guard, home, thief)
+		return
 	end
 
 	me.humanoid.WalkSpeed = Config.levelWalkSpeed(thief:GetAttribute("Level") or 1) * Config.NEIGHBOR_CHASE_RATE
 	local offset = root.Position - me.root.Position
-	if math.abs(offset.Y) < 4 and offset.Magnitude < 25 and isClear(home, me.root.Position, root.Position, true) then
-		route = {}
-		me.humanoid:MoveTo(root.Position)
-		checkStuck(me)
-	else
-		if now - plannedAt > 0.7 then
-			if not plan(me, root.Position) then
-				route = {} -- 걸어서 못 가는 자리 (가구 위 등) → 일단 그쪽으로 다가감
-			end
-			if body ~= me then
+	if math.abs(offset.Y) < 4 and offset.Magnitude < 40 and canWalkStraight(me.root.Position, root.Position) then
+		-- 지금 자리가 아니라 도둑이 갈 자리로 앞질러 감
+		local lead = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * math.clamp(offset.Magnitude / 40, 0, 0.6)
+		guard.route = {}
+		me.humanoid:MoveTo(root.Position + lead)
+		checkStuck(guard, me)
+		return
+	end
+	if now - guard.plannedAt > 0.6 then
+		if not plan(guard, me, root.Position) then
+			if guard.body ~= me or guard.orders ~= orders then
 				return
 			end
-		end
-		if #route == 0 then
-			me.humanoid:MoveTo(root.Position)
-			checkStuck(me)
-		elseif follow(me) == "stuck" then
-			plannedAt = 0
+			guard.route = {} -- 걸어서 못 가는 자리 (가구 위 등) → 일단 그쪽으로 다가감
 		end
 	end
+	if #guard.route == 0 then
+		me.humanoid:MoveTo(root.Position)
+		checkStuck(guard, me)
+	elseif follow(guard, me) == "stuck" then
+		guard.plannedAt = 0
+	end
+end
+
+-- 우리 가구를 든 도둑과 부딪히면 떨어뜨리고 제자리로 가져다 놓음
+local function recover(guard: Guard, me: Body, home: PlotService.Plot)
+	for _, thief in ipairs(Players:GetPlayers()) do
+		local root = getRoot(thief)
+		if root and isCarryingOurs(thief) and (root.Position - me.root.Position).Magnitude <= Config.BUMP_DISTANCE then
+			local item = FurnitureService.bumpBy(thief, guard.look.name)
+			if item then
+				local slotted = false
+				for _, slot in ipairs(slots) do
+					if slot.item == item then
+						slotted = true
+						FurnitureService.moveTo(owner, item, home, slot.entry)
+					end
+				end
+				if not slotted then
+					FurnitureService.remove(item) -- 그 자리는 이미 새 가구로 채워졌음
+				end
+			end
+		end
+	end
+end
+
+-- 두 이웃이 일을 나눔: 가구를 들고 도망가는 도둑마다 가까운 이웃 한 명이 하던 일을 멈추고 쫓아감
+local function dispatch()
+	for _, thief in ipairs(Players:GetPlayers()) do
+		if isCarryingOurs(thief) and not isConcealed(thief) and not chaserOf(thief) then
+			local position = (getRoot(thief) :: BasePart).Position
+			local guard = nearestGuard(position, function(candidate)
+				return candidate.target == nil
+			end) or nearestGuard(position, function(candidate)
+				return not isCarryingOurs(candidate.target :: Player) -- 빈손 도둑을 쫓던 이웃이 이쪽으로
+			end)
+			if guard then
+				startChase(guard, thief)
+			end
+		end
+	end
+end
+
+-- 다른 이웃이 도둑을 쫓는 중이거나 누가 집에 들어와 있는지 → 남은 이웃은 숨을 곳을 열심히 뒤짐
+local function isEmergency(home: PlotService.Plot): boolean
+	for _, guard in ipairs(guards) do
+		if guard.target then
+			return true
+		end
+	end
+	for _, thief in ipairs(IntrusionService.getIntruders(home)) do
+		if thief:GetAttribute("Invisible") ~= true then
+			return true
+		end
+	end
+	return false
+end
+
+local function isSomeoneAway(): boolean
+	for _, guard in ipairs(guards) do
+		if guard.away then
+			return true
+		end
+	end
+	return false
 end
 
 -- 다음에 할 일을 정하고 길을 잡음. 갈 수 없는 곳이면 false
-local function startNext(me: Body, home: PlotService.Plot): boolean
+local function startNext(guard: Guard, me: Body, home: PlotService.Plot): boolean
 	local now = os.clock()
-	local errand = table.remove(errands, 1)
-	current = errand
+	local errand = table.remove(guard.errands, 1)
+	guard.current = errand
 	if errand then
 		me.humanoid.WalkSpeed = HURRY_SPEED
 		if errand.item then
-			return errand.item.state == "placed" and errand.item.plot == home and planToItem(me, errand.item)
+			return errand.item.state == "placed" and errand.item.plot == home and planToItem(guard, me, errand.item)
 		end
-		return plan(me, errand.goal :: Vector3)
+		return plan(guard, me, errand.goal :: Vector3)
 	end
 
-	if not away and now >= tripAt then
-		away = true
-		townLeft = math.random(2, 3)
+	local emergency = isEmergency(home)
+	-- 산책은 한 번에 한 명만 (한 명은 집을 지킴)
+	if not emergency and not guard.away and now >= guard.tripAt and not isSomeoneAway() then
+		guard.away = true
+		guard.townLeft = math.random(2, 3)
 	end
-	if away then
-		if townLeft > 0 then
-			townLeft -= 1
-			me.humanoid.WalkSpeed = WALK_SPEED + 3
-			return plan(me, TOWN[math.random(1, #TOWN)])
+	if guard.away then
+		me.humanoid.WalkSpeed = WALK_SPEED + 3
+		if guard.townLeft > 0 then
+			guard.townLeft -= 1
+			return plan(guard, me, TOWN[math.random(1, #TOWN)])
 		end
-		if not plan(me, hallPoint(home)) then
+		if not plan(guard, me, hallPoint(home)) then
 			return false
 		end
-		away = false
-		tripAt = now + randomBetween(Config.NEIGHBOR_HOME_MIN, Config.NEIGHBOR_HOME_MAX)
+		guard.away = false
+		guard.tripAt = nextTrip()
 		return true
 	end
 
-	me.humanoid.WalkSpeed = WALK_SPEED
-	-- 집을 돌아다니다가 가끔 가구를 하나 조사해 봄
-	if math.random() < Config.NEIGHBOR_SEARCH_CHANCE then
+	me.humanoid.WalkSpeed = if emergency then HURRY_SPEED * 0.75 else WALK_SPEED
+	-- 집을 돌아다니다가 가끔 가구를 하나 조사해 봄 (도둑이 있을 때는 자주)
+	if math.random() < (if emergency then Config.NEIGHBOR_ALERT_SEARCH_CHANCE else Config.NEIGHBOR_SEARCH_CHANCE) then
 		local spots = hideSpots(home, nil)
 		if spots[1] then
-			current = { kind = "search", item = spots[1] }
-			return planToItem(me, spots[1])
+			guard.current = { item = spots[1] }
+			return planToItem(guard, me, spots[1])
 		end
 	end
-	return plan(me, randomHomePoint(home))
+	return plan(guard, me, randomHomePoint(home))
 end
 
-local function arrive(me: Body)
+local function arrive(guard: Guard, me: Body, home: PlotService.Plot)
 	local now = os.clock()
-	local errand = current
-	current = nil
-	walking = false
-	pauseUntil = now + (if errand then 0.8 else randomBetween(1.5, 4))
+	local errand = guard.current
+	guard.current = nil
+	guard.walking = false
+	guard.pauseUntil = now + (if errand or isEmergency(home) then 0.6 else randomBetween(1.5, 3.5))
 	if errand and errand.item and errand.item.state == "placed" then
-		-- 들춰냈으면 도둑이 달아날 틈을 조금 줌
-		if HideService.searchBy(neighbor, errand.item) then
-			errands = {}
-			pauseUntil = now + 1
+		owner.Character = me.model -- 조사하는 이웃 쪽에서 반대편으로 튀어나오게
+		if HideService.searchBy(owner, errand.item) then
+			guard.errands = {}
+			guard.pauseUntil = now + 0.8 -- 들춰냈으면 도둑이 달아날 틈을 조금 줌
 		end
+		refreshCharacter()
 	end
 end
 
-local function think(me: Body, home: PlotService.Plot)
+local function think(guard: Guard, me: Body, home: PlotService.Plot)
 	local now = os.clock()
+	recover(guard, me, home)
+	dispatch()
 
-	-- 새 도둑이 눈에 띔
-	if now >= pauseUntil and not target then
-		for _, thief in ipairs(findThieves(home)) do
-			if canSee(me, home, thief, false) then
-				target = thief
-				lastSeen = (getRoot(thief) :: BasePart).Position
-				seenAt = now
-				errands = {}
-				alertAt = nil
-				away = false
-				route = {}
-				progressAt = now
-				if now - (warnedAt[thief] or -math.huge) > 8 then
-					warnedAt[thief] = now
-					notify(thief, string.format("%s님에게 들켰어요! 도망쳐요! 🏃", neighbor.DisplayName), "fail")
-				end
+	-- 빈손 도둑이 눈에 띔 (다른 이웃이 이미 쫓고 있으면 맡기고 하던 일을 함)
+	if now >= guard.pauseUntil and not guard.target then
+		for _, thief in ipairs(IntrusionService.getIntruders(home)) do
+			if not chaserOf(thief) and canSee(me, home, thief, false) then
+				startChase(guard, thief)
 				break
 			end
 		end
 	end
 
-	-- 알림벨을 듣고 확인하러 감
-	if alertAt and now >= alertAt and not target then
+	-- 알림벨을 듣고 가까운 한 명이 확인하러 감
+	if alertAt and now >= alertAt then
 		alertAt = nil
 		if #IntrusionService.getIntruders(home) > 0 then
-			away = false
-			tripAt = math.max(tripAt, now + 30)
-			current = nil
-			walking = false
-			pauseUntil = 0
-			errands = { { kind = "look", goal = hallPoint(home) } }
+			local goal = hallPoint(home)
+			local free = nearestGuard(goal, function(candidate)
+				return candidate.target == nil and #candidate.errands == 0
+			end)
+			if free then
+				interrupt(free, { { goal = goal } })
+			end
 		end
 	end
 
-	me.face.Text = if target then "❗" elseif current then "❓" else ""
-	if now < pauseUntil then
+	me.face.Text = if guard.target then "❗" elseif guard.current then "❓" else ""
+	if now < guard.pauseUntil then
 		return
 	end
-	if target then
-		chase(me, home, target)
+	if guard.target then
+		chase(guard, me, home, guard.target)
 		return
 	end
 
-	if not walking then
-		if startNext(me, home) then
-			failures = 0
-			walking = true
-			progressPos = me.root.Position
-			progressAt = os.clock()
-		else
-			current = nil
-			pauseUntil = os.clock() + 0.5 -- 못 가는 곳 → 잠깐 쉬고 다른 곳으로
-			failures += 1
-			if failures >= 12 and body == me then
-				failures = 0 -- 갇혀서 아무 데도 못 감 → 현관 앞으로
+	if guard.away and isEmergency(home) then
+		interrupt(guard, { { goal = hallPoint(home) } }) -- 산책하다가도 집에 일이 생기면 바로 돌아옴
+		guard.tripAt = nextTrip()
+	end
+	if not guard.walking then
+		local orders = guard.orders
+		if startNext(guard, me, home) then
+			guard.failures = 0
+			guard.walking = true
+			guard.progressPos = me.root.Position
+			guard.progressAt = os.clock()
+		elseif guard.body == me and guard.orders == orders then
+			guard.current = nil
+			guard.pauseUntil = os.clock() + 0.3 -- 못 가는 곳 → 잠깐 쉬고 다른 곳으로
+			guard.failures += 1
+			if guard.failures >= 12 then
+				guard.failures = 0 -- 갇혀서 아무 데도 못 감 → 현관 앞으로
 				me.model:PivotTo(PlotService.getSpawnCFrame(home))
 			end
 		end
 		return
 	end
-	local result = follow(me)
+	local result = follow(guard, me)
 	if result == "arrived" then
-		arrive(me)
+		arrive(guard, me, home)
 	elseif result == "stuck" then
-		walking = false
-		current = nil
+		guard.walking = false
+		guard.current = nil
 	end
 end
 
@@ -741,8 +942,10 @@ local function isVacant(home: PlotService.Plot, slot: Slot): boolean
 	local center = home.cframe:PointToWorldSpace(Vector3.new(entry.x, entry.y + 3, entry.z))
 	local reach = math.max(slot.item.def.size.X, slot.item.def.size.Z) / 2 + 5
 	local roots: { BasePart } = {}
-	if body then
-		table.insert(roots, body.root)
+	for _, guard in ipairs(guards) do
+		if guard.body then
+			table.insert(roots, guard.body.root)
+		end
 	end
 	for _, player in ipairs(Players:GetPlayers()) do
 		local root = getRoot(player)
@@ -769,7 +972,7 @@ local function maintain(home: PlotService.Plot)
 			local pos = home.cframe:PointToObjectSpace(item.model:GetPivot().Position)
 			local moved = Vector3.new(pos.X - slot.entry.x, 0, pos.Z - slot.entry.z).Magnitude > 1
 			if moved and not item.model:GetAttribute("Occupied") and isVacant(home, slot) then
-				FurnitureService.moveTo(neighbor, item, home, slot.entry)
+				FurnitureService.moveTo(owner, item, home, slot.entry)
 			end
 		else
 			local missingAt = slot.missingAt or now
@@ -779,7 +982,7 @@ local function maintain(home: PlotService.Plot)
 				if exists then
 					ghosts[item] = true
 				end
-				local new = FurnitureService.spawnPlaced(neighbor, home, slot.entry)
+				local new = FurnitureService.spawnPlaced(owner, home, slot.entry)
 				if new then
 					slot.item = new
 					slot.missingAt = nil
@@ -814,7 +1017,7 @@ end
 
 local function moveIn()
 	local free = findFreePlot()
-	local home = free and PlotService.assign(neighbor, free.index)
+	local home = free and PlotService.assign(owner, free.index)
 	if not home then
 		return
 	end
@@ -831,12 +1034,15 @@ local function moveIn()
 		table.insert(entries, { id = entry[1], x = entry[2], y = 0, z = entry[3], r = entry[4] })
 	end
 	for _, entry in ipairs(entries) do
-		local item = FurnitureCatalog.get(entry.id) and FurnitureService.spawnPlaced(neighbor, home, entry)
+		local item = FurnitureCatalog.get(entry.id) and FurnitureService.spawnPlaced(owner, home, entry)
 		if item then
 			table.insert(slots, { entry = entry, item = item, missingAt = nil })
 		end
 	end
-	resetBrain()
+	alertAt = nil
+	for _, guard in ipairs(guards) do
+		resetBrain(guard)
+	end
 end
 
 -- 집터를 비워줌 (들어온 사람에게 줄 집터가 없을 때). 비웠으면 true
@@ -848,12 +1054,39 @@ function NeighborService.moveOut(): boolean
 	plot = nil
 	slots = {}
 	ghosts = {}
-	removeBody()
-	resetBrain()
+	for _, guard in ipairs(guards) do
+		removeBody(guard)
+		resetBrain(guard)
+	end
 	FurnitureService.clearPlot(home)
 	HouseService.clear(home)
-	PlotService.release(neighbor)
+	PlotService.release(owner)
 	return true
+end
+
+local function runGuard(guard: Guard)
+	while true do
+		task.wait(TICK)
+		local home = plot
+		local me = guard.body
+		if home and me and (me.model.Parent == nil or me.root.Parent == nil or me.root.Position.Y < -20) then
+			removeBody(guard) -- 맵 밖으로 떨어짐 → 다시 만듦
+		elseif home and me then
+			local ok, message = pcall(function()
+				think(guard, me, home)
+				if guard.body == me then
+					animate(me)
+				end
+			end)
+			if not ok then
+				warn("[NeighborService]", message)
+				resetBrain(guard)
+				task.wait(1)
+			end
+		elseif home and not spawnBody(guard) then
+			task.wait(10)
+		end
+	end
 end
 
 function NeighborService.init(notifyFn: (player: Player, message: string, kind: string?) -> ())
@@ -863,10 +1096,10 @@ function NeighborService.init(notifyFn: (player: Player, message: string, kind: 
 	end
 
 	local attributes: { [string]: any } = {}
-	neighbor = {
+	owner = {
 		UserId = USER_ID,
 		Name = "Neighbor",
-		DisplayName = "심술쟁이 이웃",
+		DisplayName = LOOKS[1].name,
 		Parent = true,
 		Character = nil,
 		GetAttribute = function(_, name: string): any
@@ -875,48 +1108,57 @@ function NeighborService.init(notifyFn: (player: Player, message: string, kind: 
 		SetAttribute = function(_, name: string, value: any)
 			attributes[name] = value
 		end,
+		-- 이 집을 지키는 몸 전부 (IntrusionService 가 누구에게 닿아도 잡힌 것으로 봄)
+		getRoots = function(): { BasePart }
+			local roots = {}
+			for _, guard in ipairs(guards) do
+				if guard.body then
+					table.insert(roots, guard.body.root)
+				end
+			end
+			return roots
+		end,
 	}
-	DataService.loadTest(neighbor, { HouseStage = STAGE, Level = HouseStages.get(STAGE).level })
+	for _, look in ipairs(LOOKS) do
+		local guard: any = { look = look, orders = 0, lastSeen = Vector3.zero, seenAt = 0 }
+		resetBrain(guard)
+		table.insert(guards, guard)
+	end
+	DataService.loadTest(owner, { HouseStage = STAGE, Level = HouseStages.get(STAGE).level })
 	moveIn()
 
 	-- 🔔 알림벨: 투명 물약을 먹고 들어오면 못 들음 (SecurityService 와 같은 규칙)
 	IntrusionService.onEnter(function(thief, enteredPlot)
 		if enteredPlot == plot and thief:GetAttribute("Invisible") ~= true and not alertAt then
-			alertAt = os.clock() + (if away then randomBetween(5, 10) else randomBetween(3, 6))
+			alertAt = os.clock() + randomBetween(1.5, 3.5)
+		end
+	end)
+	-- 훔치기 버튼을 누르기 시작하면, 근처에 있던 이웃이 소리를 듣고 바로 달려옴
+	FurnitureService.onStealStart(function(thief, item)
+		if not plot or item.plot ~= plot or isConcealed(thief) then
+			return
+		end
+		local position = item.model:GetPivot().Position
+		local guard = nearestGuard(position, function(candidate)
+			local offset = (candidate.body :: Body).root.Position - position
+			return candidate.target == nil and offset.Magnitude < STEAL_HEAR and math.abs(offset.Y) < 8
+		end)
+		if guard then
+			interrupt(guard, { { goal = (getRoot(thief) or item.model.PrimaryPart :: BasePart).Position } })
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		warnedAt[player] = nil
-		if target == player then
-			target = nil
-		end
-	end)
-
-	-- 행동
-	task.spawn(function()
-		while true do
-			task.wait(TICK)
-			local home = plot
-			local me = body
-			if home and me and (me.model.Parent == nil or me.root.Parent == nil or me.root.Position.Y < -20) then
-				removeBody() -- 맵 밖으로 떨어짐 → 다시 만듦
-			elseif home and me then
-				local ok, message = pcall(function()
-					think(me, home)
-					if body == me then
-						animate(me)
-					end
-				end)
-				if not ok then
-					warn("[NeighborService]", message)
-					resetBrain()
-					task.wait(1)
-				end
-			elseif home and not spawnBody() then
-				task.wait(10)
+		for _, guard in ipairs(guards) do
+			if guard.target == player then
+				guard.target = nil
 			end
 		end
 	end)
+
+	for _, guard in ipairs(guards) do
+		task.spawn(runGuard, guard)
+	end
 
 	-- 가구 채우기 + 자리가 나면 다시 이사 오기
 	task.spawn(function()

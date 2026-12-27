@@ -53,10 +53,12 @@ Config.CCTV_SHOW_TIME = 3 -- 한 번 보여줄 때 표시 시간 (초)
 Config.DOG_SPEED = 13 -- 경비견 속도 (플레이어 기본 16보다 느림, 무거운 걸 들면 잡힘)
 Config.DOG_CATCH_DISTANCE = 3.5
 
--- 🤖 컴퓨터 이웃 (NeighborService): 사람이 적어도 훔치고 도망칠 수 있게, 15단계 집에 살면서 돌아다니고 도둑을 잡음
+-- 🤖 컴퓨터 이웃 (NeighborService): 사람이 적어도 훔치고 도망칠 수 있게, 15단계 집에 두 명이 살면서 돌아다니고 도둑을 잡음
 Config.NEIGHBOR = true
-Config.NEIGHBOR_CHASE_RATE = 0.88 -- 쫓아올 때 속도 = 그 도둑의 레벨 속도 × 이 값 (1 보다 작아야 빈손으로 도망칠 수 있음)
+Config.NEIGHBOR_CHASE_RATE = 0.96 -- 쫓아올 때 속도 = 그 도둑의 레벨 속도 × 이 값 (1 보다 작아야 빈손으로 도망칠 수 있음)
 Config.NEIGHBOR_SEARCH_CHANCE = 0.2 -- 집을 돌아다니다가 가구를 조사해 볼 확률
+Config.NEIGHBOR_ALERT_SEARCH_CHANCE = 0.75 -- 도둑이 들었을 때 가구를 조사할 확률
+Config.NEIGHBOR_GUESS_CHANCE = 0.5 -- 이웃 눈앞에서 숨으면 어디 숨었는지 바로 눈치챌 확률
 Config.NEIGHBOR_HOME_MIN = 60 -- 집에 머무는 시간 (초). 이 시간이 지나면 마을로 산책을 나감
 Config.NEIGHBOR_HOME_MAX = 110
 Config.NEIGHBOR_RESTOCK = 300 -- 훔쳐 간 가구가 다시 생기는 시간 (초)

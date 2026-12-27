@@ -86,7 +86,7 @@ end
 
 local function syncAttributes(player: Player, data: PlayerData)
 	if typeof(player) ~= "Instance" then
-		return -- 테스트용 가짜 집주인 (TestHouseService)
+		return -- 컴퓨터 이웃 (NeighborService)
 	end
 	player:SetAttribute("UnlimitedMoney", if hasUnlimitedMoney() then true else nil)
 	player:SetAttribute("Money", data.Money)
@@ -242,7 +242,7 @@ function DataService.load(player: Player)
 	player:SetAttribute("DataLoaded", true)
 end
 
--- 테스트용 가짜 집주인의 데이터 (저장 안 함)
+-- 컴퓨터 이웃의 데이터 (저장 안 함)
 function DataService.loadTest(owner: any, values: { [string]: any })
 	local data = defaultData()
 	for key, value in pairs(values) do

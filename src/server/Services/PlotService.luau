@@ -142,7 +142,7 @@ function PlotService.init()
 	end
 end
 
--- index 를 주면 그 집터만 (테스트용 이웃집)
+-- index 를 주면 그 집터만 (NeighborService)
 function PlotService.assign(player: Player, index: number?): Plot?
 	for _, plot in ipairs(plots) do
 		if plot.owner == nil and (index == nil or plot.index == index) then

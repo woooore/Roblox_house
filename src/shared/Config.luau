@@ -53,6 +53,16 @@ Config.CCTV_SHOW_TIME = 3 -- 한 번 보여줄 때 표시 시간 (초)
 Config.DOG_SPEED = 13 -- 경비견 속도 (플레이어 기본 16보다 느림, 무거운 걸 들면 잡힘)
 Config.DOG_CATCH_DISTANCE = 3.5
 
+-- 🤖 컴퓨터 이웃 (NeighborService): 사람이 적어도 훔치고 도망칠 수 있게, 15단계 집에 살면서 돌아다니고 도둑을 잡음
+Config.NEIGHBOR = true
+Config.NEIGHBOR_CHASE_RATE = 0.88 -- 쫓아올 때 속도 = 그 도둑의 레벨 속도 × 이 값 (1 보다 작아야 빈손으로 도망칠 수 있음)
+Config.NEIGHBOR_SEARCH_CHANCE = 0.2 -- 집을 돌아다니다가 가구를 조사해 볼 확률
+Config.NEIGHBOR_HOME_MIN = 60 -- 집에 머무는 시간 (초). 이 시간이 지나면 마을로 산책을 나감
+Config.NEIGHBOR_HOME_MAX = 110
+Config.NEIGHBOR_RESTOCK = 300 -- 훔쳐 간 가구가 다시 생기는 시간 (초)
+Config.NEIGHBOR_RESTOCK_PER_COIN = 0.01 -- 가격 1코인당 추가 시간 → 피아노(6만)는 10분 더
+Config.NEIGHBOR_DOG = false -- true 면 이웃집에 🐕 경비견도 있음 (경비견을 혼자 시험해 볼 때)
+
 -- 현질 테스트
 -- true로 바꾸면 Studio에서만 모든 게임패스를 가진 것처럼 테스트 가능 (실제 서버에선 무시됨)
 -- 출석 보상: (기본 × 연속 일수) + (레벨 × 레벨당) 코인. 연속은 최대 7일
@@ -70,8 +80,6 @@ Config.POTION_SECONDS = 60
 Config.SPEED_POTION_MULT = 1.5
 
 Config.STUDIO_GRANT_ALL_PASSES = false
--- 혼자 테스트용 이웃집: 내 집 옆에 가구·경비견·CCTV 가 있는 15단계 집이 생김 (Studio 에서만. 실제 서버에는 안 나옴)
-Config.TEST_HOUSE = true
 -- 다른 나라 화면 미리 보기 (Studio 에서만. "" 이면 내 로블록스 언어대로)
 -- "en" 영어 | "ja" 일본어 | "es" 스페인어 | "pt" 포르투갈어 | "id" 인도네시아어 | "ko" 한국어
 Config.TEST_LANGUAGE = ""

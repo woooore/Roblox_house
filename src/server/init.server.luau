@@ -4,6 +4,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Services = script.Services
 local DataService = require(Services.DataService)
@@ -24,7 +25,7 @@ local MountShopService = require(Services.MountShopService)
 local SellService = require(Services.SellService)
 local PerkService = require(Services.PerkService)
 local EasterEggService = require(Services.EasterEggService)
-local TestHouseService = require(Services.TestHouseService)
+local NeighborService = require(Services.NeighborService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -50,9 +51,11 @@ remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
 local function notify(player: Player, message: string, kind: string?)
-	if TestHouseService.isNeighbor(player) then
-		-- 테스트용 이웃집: 집주인이 받을 알림을 테스트하는 사람에게 보여줌
-		notifyRemote:FireAllClients(string.format("👀 [집주인 화면] %s", message), "info")
+	if NeighborService.isNeighbor(player) then
+		-- 컴퓨터 이웃은 화면이 없음. Studio 에서만 집주인이 받을 알림을 테스트하는 사람에게 보여줌
+		if RunService:IsStudio() then
+			notifyRemote:FireAllClients(string.format("👀 [집주인 화면] %s", message), "info")
+		end
 		return
 	end
 	notifyRemote:FireClient(player, message, kind or "info")
@@ -76,7 +79,7 @@ MountService.init(notify, mountRemote)
 MountShopService.init()
 PerkService.init()
 EasterEggService.init()
-TestHouseService.init() -- 플레이어가 집터를 받기 전에 (Studio 에서만)
+NeighborService.init(notify) -- 플레이어가 집터를 받기 전에
 
 local function sendHome(player: Player)
 	local plot = PlotService.getPlotOf(player)
@@ -106,6 +109,9 @@ local function onPlayerAdded(player: Player)
 	MountService.loadPlayer(player)
 
 	local plot = PlotService.assign(player)
+	if not plot and NeighborService.moveOut() then
+		plot = PlotService.assign(player) -- 컴퓨터 이웃이 이사 가면서 비운 집터
+	end
 	if not plot then
 		-- 서버 최대 인원이 집터(12)보다 많을 때: 자리가 날 때까지 기다림
 		notify(player, "지금은 빈 집터가 없어요. 자리가 나면 바로 집을 드릴게요!", "info")

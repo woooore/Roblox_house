@@ -18,7 +18,7 @@ return {
 	{ "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 마트에서 가구를, 그 옆 광장에서 🦁 탈것을 코인으로 사보세요", "Welcome! This is your house 🏠 Buy furniture at the mart in the middle of town, and 🦁 mounts at the plaza next to it", "ようこそ!ここがあなたの家です🏠 町の中央のマートで家具を、となりの広場で🦁乗り物をコインで買ってみよう", "¡Bienvenido! Esta es tu casa 🏠 Compra muebles en la tienda del centro y 🦁 monturas en la plaza de al lado", "Boas-vindas! Esta é a sua casa 🏠 Compre móveis no mercado do centro e 🦁 montarias na praça ao lado", "Selamat datang! Ini rumahmu 🏠 Beli perabot di toko tengah kota dan 🦁 tunggangan di alun-alun sebelahnya" },
 	{ "📅 출석 %d일째! +%s 코인 (매일 오면 7일까지 커져요)", "📅 Day {1} streak! +{2} coins (grows every day up to day 7)", "📅 ログイン{1}日目!+{2}コイン(毎日来ると7日目まで増える)", "📅 ¡Día {1} seguido! +{2} monedas (crece cada día hasta el día 7)", "📅 Dia {1} seguido! +{2} moedas (aumenta todo dia até o dia 7)", "📅 Hari ke-{1}! +{2} koin (bertambah tiap hari sampai hari ke-7)" },
 	{ "👀 [집주인 화면] %s", "👀 [Owner's view] {1}", "👀 [家主の画面] {1}", "👀 [Vista del dueño] {1}", "👀 [Visão do dono] {1}", "👀 [Layar pemilik] {1}" },
-	{ "테스트 이웃", "Test Neighbor", "テストの隣人", "Vecino de prueba", "Vizinho de teste", "Tetangga Tes" },
+	{ "심술쟁이 이웃", "Grumpy Neighbor", "いじわるな隣人", "Vecino gruñón", "Vizinho rabugento", "Tetangga Galak" },
 
 	-- 들기 / 놓기 / 훔치기
 	{ "내려놓기", "Put Down", "置く", "Soltar", "Soltar", "Taruh" },

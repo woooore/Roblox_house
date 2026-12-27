@@ -19,7 +19,7 @@ local PlotService = require(script.Parent.PlotService)
 local HouseService = require(script.Parent.HouseService)
 local IntrusionService = require(script.Parent.IntrusionService)
 local HideService = require(script.Parent.HideService)
-local TestHouseService = require(script.Parent.TestHouseService)
+local NeighborService = require(script.Parent.NeighborService)
 
 type Dog = {
 	model: Model,
@@ -51,8 +51,14 @@ local function cctvPing(owner: Player, thief: Player)
 	end
 	lastCctv[thief] = os.clock()
 	local hiding = HideService.isHiding(thief)
-	-- 테스트용 이웃집이면 집주인 화면이 없으니까, 어떻게 보이는지 도둑(테스트하는 사람)에게 대신 보여줌
-	cctvRemote:FireClient(if TestHouseService.isNeighbor(owner) then thief else owner, target, Config.CCTV_SHOW_TIME)
+	local viewer = owner
+	if NeighborService.isNeighbor(owner) then
+		if not RunService:IsStudio() then
+			return -- 컴퓨터 이웃은 CCTV 를 안 봄
+		end
+		viewer = thief -- Studio: 집주인 화면에 어떻게 보이는지 테스트하는 사람에게 대신 보여줌
+	end
+	cctvRemote:FireClient(viewer, target, Config.CCTV_SHOW_TIME)
 	notify(
 		owner,
 		string.format("📹 CCTV: %s님 %s", thief.DisplayName, if hiding then "숨어 있는 곳 포착!" else "위치 포착!"),
@@ -278,7 +284,9 @@ function SecurityService.init(notifyFn: (player: Player, message: string, kind: 
 	-- 단계가 바뀌면 경비견 생성/제거
 	HouseService.onStageChanged(function(plot, stage)
 		removeDog(plot)
-		if stage >= 0 and plot.owner and HouseStages.has(stage, "dog") then
+		-- 컴퓨터 이웃은 직접 잡으러 다니니까 경비견은 없음 (둘 다 있으면 처음 온 사람에게 너무 어려움)
+		local allowed = Config.NEIGHBOR_DOG or not NeighborService.isNeighbor(plot.owner)
+		if stage >= 0 and plot.owner and allowed and HouseStages.has(stage, "dog") then
 			dogs[plot] = buildDog(plot)
 		end
 	end)

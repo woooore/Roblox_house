@@ -297,7 +297,7 @@ function Monetization.incomeMultiplier(player: Player): number
 	return multiplier
 end
 
--- 🛡️ 이 플레이어의 집이 도난 방지 중인지 (테스트용 가짜 집주인은 항상 false)
+-- 🛡️ 이 플레이어의 집이 도난 방지 중인지 (컴퓨터 이웃은 항상 false)
 function Monetization.isShielded(player: any, now: number): boolean
 	local untilTime = if typeof(player) == "Instance" then player:GetAttribute("ShieldUntil") else nil
 	return type(untilTime) == "number" and untilTime > now

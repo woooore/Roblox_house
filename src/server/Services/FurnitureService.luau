@@ -639,6 +639,23 @@ function FurnitureService.giveNew(player: Player, def: FurnitureCatalog.ItemDef)
 	return true
 end
 
+-- 저장 형식({ id, x, y, z, r, c })의 자리 → 집터 기준 CFrame
+local function entryCFrame(def: FurnitureCatalog.ItemDef, entry: { [string]: any }): CFrame
+	return localPlotCFrame(def, entry.x or 0, entry.z or 0, math.rad(entry.r or 0), entry.y)
+end
+
+-- 가구를 새로 만들어서 그 자리에 놓음. 없어진 가구 id 면 nil
+function FurnitureService.spawnPlaced(owner: Player, plot: PlotService.Plot, entry: { [string]: any }): Item?
+	local def = FurnitureCatalog.get(entry.id)
+	if not def then
+		return nil
+	end
+	local item = createItem(def, entry.c)
+	setOwner(item, owner)
+	placeInPlot(item, plot, entryCFrame(def, entry))
+	return item
+end
+
 -- 저장된 가구를 집터에 다시 배치 (접속 시)
 function FurnitureService.loadPlot(player: Player, plot: PlotService.Plot)
 	local data = DataService.get(player)
@@ -646,14 +663,42 @@ function FurnitureService.loadPlot(player: Player, plot: PlotService.Plot)
 		return
 	end
 	for _, entry in ipairs(data.Furniture) do
-		local def = FurnitureCatalog.get(entry.id)
-		if def then
-			local item = createItem(def, entry.c)
-			setOwner(item, player)
-			placeInPlot(item, plot, localPlotCFrame(def, entry.x or 0, entry.z or 0, math.rad(entry.r or 0), entry.y))
-		end
+		FurnitureService.spawnPlaced(player, plot, entry)
 	end
 	syncPlot(plot)
+end
+
+-- 들고 있는 가구 (없으면 nil)
+function FurnitureService.getCarried(player: Player): Item?
+	return carrying[player]
+end
+
+-- 놓여 있거나 떨어진 가구를 그 집의 정해진 자리로 옮김 (NeighborService 가 되찾은 가구를 정리할 때)
+function FurnitureService.moveTo(owner: Player, item: Item, plot: PlotService.Plot, entry: { [string]: any })
+	if item.state == "carried" or items[item.uid] == nil then
+		return
+	end
+	setOwner(item, owner)
+	setStolenMark(item, false)
+	item.model:SetAttribute("WasDropped", nil)
+	placeInPlot(item, plot, entryCFrame(item.def, entry))
+end
+
+-- 가구를 없앰
+function FurnitureService.remove(item: Item)
+	if item.state ~= "carried" and items[item.uid] then
+		destroyItem(item)
+	end
+end
+
+-- 플레이어가 아닌 이웃(NeighborService)이 부딪혀서 떨어뜨리게 함. 떨어뜨린 가구를 돌려줌
+function FurnitureService.bumpBy(carrier: Player, bumperName: string): Item?
+	local item = carrying[carrier]
+	if not item or os.clock() < (bumpImmuneUntil[carrier] or 0) then
+		return nil
+	end
+	notify(carrier, string.format("%s님과 부딪혀서 %s을(를) 떨어뜨렸어요!", bumperName, item.def.name), "fail")
+	return FurnitureService.dropCarried(carrier)
 end
 
 -- 집을 확장해서 층 높이가 달라지면, 위층 가구를 새 바닥 높이로 옮김 (안 그러면 바닥에 묻히거나 떠 있음)

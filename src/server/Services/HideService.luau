@@ -211,19 +211,25 @@ local function shake(item: Item)
 	end)
 end
 
-local function search(player: Player, item: Item)
+-- 집주인이 가구를 조사함. 숨은 사람을 찾았으면 true
+local function search(player: Player, item: Item): boolean
 	local plot = item.plot
 	if item.state ~= "placed" or not plot or plot.owner ~= player then
-		return
+		return false
 	end
 	if not getAliveCharacter(player) then
-		return
+		return false
 	end
 	shake(item)
-	if not reveal(item, player) then
-		notify(player, string.format("%s에 아무도 없어요", item.def.hideSpot or "가구"), "info")
+	if reveal(item, player) then
+		return true
 	end
+	notify(player, string.format("%s에 아무도 없어요", item.def.hideSpot or "가구"), "info")
+	return false
 end
+
+-- 컴퓨터 이웃(NeighborService)이 조사할 때
+HideService.searchBy = search
 
 local function addPrompts(item: Item)
 	if not item.def.hideSpot then

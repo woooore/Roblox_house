@@ -57,7 +57,7 @@ function MonetizationService.loadPasses(player: Player)
 	end
 end
 
-local function grantProduct(player: Player, product: Monetization.Product)
+local function giveContents(player: Player, product: Monetization.Contents)
 	if product.coins then
 		DataService.addMoney(player, product.coins)
 		notify(player, string.format("구매 완료! +%s %s", Util.formatNumber(product.coins), Config.CURRENCY_NAME), "success")
@@ -81,8 +81,19 @@ local function grantProduct(player: Player, product: Monetization.Product)
 			notify(other, string.format("🎉 %s님이 코인 파티를 열었어요! %d분간 모두 침입 수익 2배!", player.DisplayName, product.partyMinutes), "level")
 		end
 	end
+end
+
+local function grantProduct(player: Player, product: Monetization.Product)
+	giveContents(player, product)
 	if product.once then
 		DataService.markOnce(player, "Bought_" .. product.key)
+	end
+	-- 🎁 요일별 보너스 (자정 직전에 산 사람도 받도록 조금 전 날짜도 확인)
+	local now = os.time()
+	local bonus = Monetization.bonusFor(product.key, now) or Monetization.bonusFor(product.key, now - Monetization.BONUS_GRACE)
+	if bonus then
+		notify(player, string.format("🎁 오늘의 보너스! %s 추가!", bonus.text), "level")
+		giveContents(player, bonus)
 	end
 end
 

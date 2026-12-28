@@ -18,6 +18,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
 local Languages = require(ReplicatedStorage.Shared.Languages)
+local Rewards = require(ReplicatedStorage.Shared.Rewards)
 
 export type PlayerData = {
 	Money: number,
@@ -26,7 +27,8 @@ export type PlayerData = {
 	HouseStage: number,
 	HouseVersion: number, -- 집 단계 체계 버전 (옛 데이터 변환용)
 	LastDailyDay: number, -- 마지막으로 출석 보상 받은 날 (UTC 기준 일 번호)
-	DailyStreak: number, -- 연속 출석 일수
+	AttendDays: number, -- 10일 출석 선물을 받은 날 수 (0 ~ 10)
+	LastGiftDay: number, -- 마지막으로 무료 뽑기를 한 날 (UTC 기준 일 번호)
 	Mounts: { string }, -- 가진 탈것 id 목록
 	OnceFlags: { [string]: boolean }, -- 계정당 한 번짜리 기록 (이스터에그 보상, 스타터 팩 등)
 	Furniture: { any },
@@ -58,7 +60,8 @@ local function defaultData(): PlayerData
 		HouseStage = 0,
 		HouseVersion = HouseStages.DATA_VERSION,
 		LastDailyDay = 0,
-		DailyStreak = 0,
+		AttendDays = 0,
+		LastGiftDay = 0,
 		Mounts = {},
 		OnceFlags = {},
 		Furniture = {},
@@ -336,30 +339,48 @@ function DataService.trySpend(player: Player, amount: number): boolean
 	return true
 end
 
--- 출석 보상: 하루 한 번. 연속으로 오면 보상이 커짐 (7일까지)
--- 반환: 받은 코인, 연속 일수 (오늘 이미 받았으면 0, 연속 일수)
+-- 10일 출석 선물: 하루 한 번, 계정당 열 번까지 (하루 빠져도 이어짐)
+-- 반환: 받은 코인, 출석한 날 수 (오늘 이미 받았거나 다 받았으면 0)
 function DataService.claimDaily(player: Player): (number, number)
 	local data = DataService.get(player)
 	if not data then
 		return 0, 0
 	end
-	local today = math.floor(os.time() / 86400)
-	if data.LastDailyDay == today then
-		return 0, data.DailyStreak
-	end
-	if data.LastDailyDay == today - 1 then
-		data.DailyStreak = math.min((data.DailyStreak or 0) + 1, 7)
-	else
-		data.DailyStreak = 1
+	local today = Rewards.dayNumber(os.time())
+	if data.LastDailyDay >= today or data.AttendDays >= #Rewards.ATTENDANCE then
+		return 0, data.AttendDays
 	end
 	data.LastDailyDay = today
-	local reward = Config.DAILY_REWARD_BASE * data.DailyStreak + Config.DAILY_REWARD_PER_LEVEL * data.Level
+	data.AttendDays += 1
+	local reward = Rewards.ATTENDANCE[data.AttendDays]
 	if Monetization.hasPass(player, "VIP") then
 		reward *= Monetization.VIP_DAILY
 	end
 	data.Money += reward
 	syncAttributes(player, data)
-	return reward, data.DailyStreak
+	return reward, data.AttendDays
+end
+
+-- 🎁 하루 한 번 무료 뽑기. 반환: 받은 코인 (오늘 이미 뽑았으면 nil)
+-- 코인은 바로 기록하지만 화면 숫자는 안 올림 → 캡슐이 열린 뒤에 refresh 를 부를 것
+function DataService.claimGift(player: Player, roll: number): number?
+	local data = DataService.get(player)
+	local today = Rewards.dayNumber(os.time())
+	if not data or data.LastGiftDay >= today then
+		return nil
+	end
+	data.LastGiftDay = today
+	local coins = Rewards.pickGift(roll).coins
+	data.Money += coins
+	return coins
+end
+
+-- 화면에 보이는 값을 지금 데이터로 맞춤
+function DataService.refresh(player: Player)
+	local data = DataService.get(player)
+	if data then
+		syncAttributes(player, data)
+	end
 end
 
 -- 계정당 한 번짜리 기록. 처음이면 true, 이미 했으면(또는 데이터가 없으면) false

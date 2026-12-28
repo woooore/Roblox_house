@@ -11,6 +11,8 @@
 
 local Workspace = game:GetService("Workspace")
 
+local Rewards = require(script.Parent.Rewards)
+
 export type Pass = {
 	key: string,
 	id: number,
@@ -19,18 +21,27 @@ export type Pass = {
 	robux: number,
 }
 
-export type Product = {
-	key: string,
-	id: number,
-	name: string,
-	description: string,
-	robux: number,
+-- 상품을 사면 받는 것
+export type Contents = {
 	coins: number?, -- 코인 지급
 	boostMinutes: number?, -- 경험치 2배 부스트 시간
 	potion: string?, -- 물약 종류 ("invisible" | "speed")
 	potionSeconds: number?, -- 물약 시간 (없으면 Config.POTION_SECONDS)
 	shieldMinutes: number?, -- 🛡️ 도난 방지 시간
 	partyMinutes: number?, -- 서버 전체 코인 2배 파티 시간
+}
+
+export type Bonus = Contents & {
+	product: string, -- 이 상품을 사면
+	text: string, -- 덤으로 받는 것 (화면 표시)
+}
+
+export type Product = Contents & {
+	key: string,
+	id: number,
+	name: string,
+	description: string,
+	robux: number,
 	once: boolean?, -- 계정당 한 번만 파는 상품 (상점에서 "구매 완료"로 바뀜)
 }
 
@@ -41,7 +52,7 @@ Monetization.PASSES = {
 		key = "VIP",
 		id = 0,
 		name = "👑 VIP",
-		description = "침입 수익 +20% · 출석 보상 2배 · 머리 위 👑 VIP 표시",
+		description = "침입 수익 +20% · 10일 출석 선물 2배 · 머리 위 👑 VIP 표시",
 		robux = 299,
 	},
 	{
@@ -224,6 +235,41 @@ Monetization.PRODUCTS = {
 	},
 } :: { Product }
 
+-- 🎁 요일별 보너스: 그날 그 상품을 사면 덤을 더 줌 (1 = 일요일 ~ 7 = 토요일, UTC 기준)
+-- 간판·상점에 남은 시간이 표시되고 서버도 그날에만 줌 → 매일 같은 걸 "오늘만" 이라고 쓰지 않기
+Monetization.DAILY_BONUS = {
+	{ product = "XpBoost120", text = "⚡ 경험치 부스트 30분", boostMinutes = 30 },
+	{ product = "Coins10k", text = "🪙 코인 2,000", coins = 2000 },
+	{ product = "XpBoost30", text = "⚡ 경험치 부스트 15분", boostMinutes = 15 },
+	{ product = "Coins60k", text = "⚡ 경험치 부스트 30분", boostMinutes = 30 },
+	{ product = "Speed600", text = "👻 투명 물약 (1분)", potion = "invisible", potionSeconds = 60 },
+	{ product = "Shield30", text = "🛡️ 도난 방지 15분", shieldMinutes = 15 },
+	{ product = "Coins300k", text = "🎉 서버 코인 파티 (10분)", partyMinutes = 10 },
+} :: { Bonus }
+Monetization.BONUS_GRACE = 600 -- 자정 직전에 구매 창을 연 사람도 받도록 봐주는 시간 (초)
+
+function Monetization.getProductByKey(key: string): Product?
+	for _, product in ipairs(Monetization.PRODUCTS) do
+		if product.key == key then
+			return product
+		end
+	end
+	return nil
+end
+
+-- 오늘의 보너스 상품과 덤
+function Monetization.todayBonus(now: number): (Product, Bonus)
+	-- 0번째 날(1970-01-01)이 목요일
+	local bonus = Monetization.DAILY_BONUS[(Rewards.dayNumber(now) + 4) % 7 + 1]
+	return Monetization.getProductByKey(bonus.product) :: Product, bonus
+end
+
+-- 지금 이 상품을 사면 받는 덤 (없으면 nil)
+function Monetization.bonusFor(key: string, now: number): Bonus?
+	local _, bonus = Monetization.todayBonus(now)
+	return if bonus.product == key then bonus else nil
+end
+
 -- 낮은 가격부터 (같으면 위에 적힌 순서). 상점은 이 순서로 보여줌
 function Monetization.byPrice(list: { any }): { any }
 	local sorted, order = table.clone(list), {}
@@ -267,7 +313,7 @@ function Monetization.discountPercent(product: Product): number
 end
 
 Monetization.VIP_INCOME = 1.2 -- 👑 VIP 침입 수익 배수
-Monetization.VIP_DAILY = 2 -- 👑 VIP 출석 보상 배수
+Monetization.VIP_DAILY = 2 -- 👑 VIP 10일 출석 선물 배수
 Monetization.PARTY_INCOME = 2 -- 🎉 서버 코인 파티 수익 배수
 
 function Monetization.hasPass(player: Player, key: string): boolean

@@ -6,12 +6,12 @@
 	구매 창은 로블록스 기본 결제 창이 뜨고, 실제 지급은 서버(MonetizationService)가 함.
 ]]
 
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
+local Purchase = require(script.Parent.Parent.Purchase)
 
 local player = Players.LocalPlayer
 
@@ -195,15 +195,9 @@ function Shop.start()
 
 	-- 로블록스에 등록된 실제 가격으로 맞춤 (다르면 할인 표시는 숨김)
 	local function syncPrice(button: TextButton, saleLabel: TextLabel?, id: number, infoType: Enum.InfoType, robux: number)
-		if id == 0 then
-			return
-		end
 		task.spawn(function()
-			local ok, info = pcall(function()
-				return MarketplaceService:GetProductInfo(id, infoType)
-			end)
-			local price = ok and info and info.PriceInRobux
-			if type(price) == "number" and price ~= robux then
+			local price = Purchase.realPrice(id, infoType)
+			if price and price ~= robux then
 				if string.sub(button.Text, 1, 2) == "R$" then
 					button.Text = string.format("R$ %d", price)
 				end
@@ -214,31 +208,31 @@ function Shop.start()
 		end)
 	end
 
-	-- 상품 ID 를 아직 안 넣었을 때: Studio 에서는 테스트로 바로 지급, 실제 서버에서는 "준비 중"
-	local function notReady(key: string)
-		if RunService:IsStudio() then
-			status.Text = "(Studio 테스트) 무료로 바로 지급했어요"
-			local remote = ReplicatedStorage:FindFirstChild("Remotes") and ReplicatedStorage.Remotes:FindFirstChild("StudioTestProduct")
-			if remote then
-				(remote :: RemoteEvent):FireServer(key)
+	-- 🎁 요일별 보너스 안내 (날이 바뀌면 같이 바뀜)
+	order += 1
+	local bonusNote = text(list, {
+		Size = UDim2.new(1, -10, 0, 22),
+		TextSize = 15,
+		TextColor3 = Color3.fromRGB(255, 214, 102),
+		Text = "",
+		LayoutOrder = order,
+	})
+	task.spawn(function()
+		local shown: Monetization.Bonus? = nil
+		while true do
+			local product, bonus = Monetization.todayBonus(Workspace:GetServerTimeNow())
+			if bonus ~= shown then
+				shown = bonus
+				bonusNote.Text = string.format("🎁 오늘의 보너스: %s 사면 → %s 추가", product.name, bonus.text)
 			end
-			return
+			task.wait(10)
 		end
-		status.Text = "아직 준비 중인 상품이에요 (상품 ID 미설정)"
-	end
+	end)
 
 	header("영구 패스 (한 번 사면 계속)")
 	for _, pass in ipairs(Monetization.byPrice(Monetization.PASSES)) do
 		passButtons[pass.key] = row(pass.name, pass.description, pass.robux, function()
-			if Monetization.hasPass(player, pass.key) then
-				return
-			end
-			if pass.id == 0 then
-				notReady(pass.key)
-				return
-			end
-			status.Text = ""
-			MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			status.Text = Purchase.pass(pass)
 		end)
 		syncPrice(passButtons[pass.key], nil, pass.id, Enum.InfoType.GamePass, pass.robux)
 	end
@@ -249,15 +243,7 @@ function Shop.start()
 		local onceKey = "Bought_" .. product.key
 		local button, saleLabel
 		button, saleLabel = row(product.name, product.description, product.robux, function()
-			if product.once and player:GetAttribute(onceKey) then
-				return
-			end
-			if product.id == 0 then
-				notReady(product.key)
-				return
-			end
-			status.Text = ""
-			MarketplaceService:PromptProductPurchase(player, product.id)
+			status.Text = Purchase.product(product)
 		end, Monetization.worth(product), Monetization.discountPercent(product))
 		syncPrice(button, saleLabel, product.id, Enum.InfoType.Product, product.robux)
 		if product.once then

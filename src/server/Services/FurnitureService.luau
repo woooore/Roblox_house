@@ -417,6 +417,7 @@ function FurnitureService.dropCarried(player: Player, voluntary: boolean?): Item
 			end
 			local victim = Players:GetPlayerByUserId(prevOwnerId)
 			if victim then
+				victim:SetAttribute("StolenAt", os.time()) -- 집 앞 간판이 도난 방지를 보여줌 (OfferSign)
 				notify(victim, string.format("😭 %s님이 당신의 %s을(를) 훔쳐갔어요...", player.DisplayName, def.name), "fail")
 			end
 		elseif plotOwner ~= player then

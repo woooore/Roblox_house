@@ -7,6 +7,7 @@
 	- hide   : 남의 집에 놓인 숨을 수 있는 가구, 비어 있을 때, 내가 빈손이고 안 숨어 있을 때
 	- search : 내 집에 놓인 숨을 수 있는 가구 → 집주인만
 	- upgrade: 집 앞 표지판의 집 확장 → 집주인만, 최대 단계가 아닐 때
+	- gift   : 집 앞 🎁 무료 뽑기 기계 → 집주인만
 	- tint   : 내 집에 놓인 내 가구의 🎨 색 바꾸기 → 빈손일 때
 
 	안내 버튼이 겹치지 않게, 가구는 **나와 가장 가까운 것 하나**의 버튼만 보임.
@@ -32,6 +33,11 @@ local holding: ProximityPrompt? = nil -- 지금 꾹 누르고 있는 버튼
 
 local function findModel(prompt: ProximityPrompt): Model?
 	return prompt:FindFirstAncestorOfClass("Model")
+end
+
+local function isFurniture(prompt: ProximityPrompt): boolean
+	local role = prompt:GetAttribute("Role")
+	return role ~= "upgrade" and role ~= "gift"
 end
 
 -- 나한테 해당되는 버튼인지 (거리는 안 봄)
@@ -69,6 +75,8 @@ local function isAllowed(prompt: ProximityPrompt): boolean
 		return state == "placed" and isMine
 	elseif role == "tint" then
 		return state == "placed" and isMine and not carrying
+	elseif role == "gift" then
+		return isMine
 	elseif role == "upgrade" then
 		return isMine and model:GetAttribute("MaxStage") ~= true
 	end
@@ -79,8 +87,8 @@ local function shouldShow(prompt: ProximityPrompt): boolean
 	if not isAllowed(prompt) then
 		return false
 	end
-	-- 집 확장 표지판은 항상, 가구는 가장 가까운 것만
-	return prompt:GetAttribute("Role") == "upgrade" or findModel(prompt) == focused
+	-- 집 확장 표지판과 뽑기 기계는 항상, 가구는 가장 가까운 것만
+	return not isFurniture(prompt) or findModel(prompt) == focused
 end
 
 local function refresh(prompt: ProximityPrompt)
@@ -105,7 +113,7 @@ local function updateFocus()
 	if root then
 		for prompt in pairs(prompts) do
 			local part = prompt.Parent
-			if part and part:IsA("BasePart") and prompt:GetAttribute("Role") ~= "upgrade" then
+			if part and part:IsA("BasePart") and isFurniture(prompt) then
 				local distance = (part.Position - root.Position).Magnitude
 				if distance <= FOCUS_DISTANCE then
 					local model = findModel(prompt)

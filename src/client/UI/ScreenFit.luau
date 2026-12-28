@@ -16,7 +16,7 @@ local ScreenFit = {}
 local BASE_WIDTH, BASE_HEIGHT = 1000, 560
 local MIN_SCALE = 0.5
 
-local SCREENS = { "Hud", "Shop", "Minimap", "Decorate", "TintPicker", "MountPanel" }
+local SCREENS = { "Hud", "Shop", "Minimap", "Decorate", "TintPicker", "MountPanel", "Attendance", "Gift" }
 
 -- 휴대폰: 왼쪽 아래는 이동 조작 자리라서 버튼은 아래 가운데, 돈 표시는 왼쪽 중간으로
 local TOUCH_POSITIONS = {
@@ -66,6 +66,9 @@ function ScreenFit.start()
 		local uiScale = Instance.new("UIScale")
 		uiScale.Parent = child
 		scales[uiScale] = child
+		uiScale.Destroying:Connect(function()
+			scales[uiScale] = nil
+		end)
 	end
 
 	for _, name in ipairs(SCREENS) do

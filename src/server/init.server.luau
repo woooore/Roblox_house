@@ -26,6 +26,7 @@ local SellService = require(Services.SellService)
 local PerkService = require(Services.PerkService)
 local EasterEggService = require(Services.EasterEggService)
 local NeighborService = require(Services.NeighborService)
+local GiftService = require(Services.GiftService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -47,6 +48,8 @@ local decorateRemote = makeRemote("Decorate") -- 클라 → 서버: 집 꾸미�
 local tintRemote = makeRemote("FurnitureTint") -- 양방향: 가구 🎨 색 고르기 창 열기 / 색 바꾸기
 local studioTestRemote = makeRemote("StudioTestProduct") -- Studio 테스트용 상품 바로 지급
 local mountRemote = makeRemote("Mount") -- 클라 → 서버: 🦁 탈것 사기/팔기/타기/내리기
+local attendanceRemote = makeRemote("Attendance") -- 서버 → 클라: 📅 출석 달력 띄우기
+local giftRemote = makeRemote("Gift") -- 서버 → 클라: 🎁 뽑기 결과 / 서버 전체 알림
 remotes.Parent = ReplicatedStorage
 
 -- 화면에 알림 띄우기. kind: "info" | "success" | "fail" | "level"
@@ -79,6 +82,7 @@ MountService.init(notify, mountRemote)
 MountShopService.init()
 PerkService.init()
 EasterEggService.init()
+GiftService.init(notify, giftRemote)
 NeighborService.init(notify) -- 플레이어가 집터를 받기 전에
 
 local function sendHome(player: Player)
@@ -131,10 +135,10 @@ local function onPlayerAdded(player: Player)
 	sendHome(player)
 	notify(player, "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 마트에서 가구를, 그 옆 광장에서 🦁 탈것을 코인으로 사보세요", "info")
 
-	-- 📅 출석 보상
-	local reward, streak = DataService.claimDaily(player)
+	-- 📅 10일 출석 선물 (받은 날에만 달력을 띄움)
+	local reward, days = DataService.claimDaily(player)
 	if reward > 0 then
-		notify(player, string.format("📅 출석 %d일째! +%s 코인 (매일 오면 7일까지 커져요)", streak, string.format("%d", reward)), "level")
+		attendanceRemote:FireClient(player, days, reward)
 	end
 end
 

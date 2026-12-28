@@ -67,9 +67,7 @@ Config.NEIGHBOR_DOG = false -- true 면 이웃집에 🐕 경비견도 있음 (�
 
 -- 현질 테스트
 -- true로 바꾸면 Studio에서만 모든 게임패스를 가진 것처럼 테스트 가능 (실제 서버에선 무시됨)
--- 출석 보상: (기본 × 연속 일수) + (레벨 × 레벨당) 코인. 연속은 최대 7일
-Config.DAILY_REWARD_BASE = 1000
-Config.DAILY_REWARD_PER_LEVEL = 200
+-- 📅 출석 선물·🎁 무료 뽑기 숫자는 Rewards.luau
 
 -- 낮/밤: 하루(24시간)가 몇 분에 지나가는지. 밤(19시~6시)엔 침입 수익 보너스
 Config.DAY_LENGTH_MINUTES = 12

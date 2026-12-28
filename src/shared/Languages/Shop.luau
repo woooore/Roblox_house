@@ -9,7 +9,7 @@ return {
 	{ "(Studio 테스트) 무료로 바로 지급했어요", "(Studio test) Given for free", "(Studioテスト)無料で付与しました", "(Prueba de Studio) Entregado gratis", "(Teste no Studio) Entregue de graça", "(Tes Studio) Diberikan gratis" },
 	{ "아직 준비 중인 상품이에요 (상품 ID 미설정)", "This item is not available yet", "この商品はまだ準備中です", "Este producto aún no está disponible", "Este produto ainda não está disponível", "Item ini belum tersedia" },
 
-	{ "침입 수익 +20% · 출석 보상 2배 · 머리 위 👑 VIP 표시", "Break-in income +20% · 2x daily reward · 👑 VIP tag over your head", "侵入収入+20%・ログイン報酬2倍・頭上に👑VIP表示", "Ganancias de robo +20% · Recompensa diaria x2 · Etiqueta 👑 VIP", "Ganhos de invasão +20% · Recompensa diária x2 · Etiqueta 👑 VIP", "Penghasilan menyusup +20% · Hadiah harian 2x · Tanda 👑 VIP di atas kepala" },
+	{ "침입 수익 +20% · 10일 출석 선물 2배 · 머리 위 👑 VIP 표시", "Break-in income +20% · 2x 10-day attendance gifts · 👑 VIP tag over your head", "侵入収入+20%・10日間ログイン報酬2倍・頭上に👑VIP表示", "Ganancias de robo +20% · Regalos de 10 días de asistencia x2 · Etiqueta 👑 VIP", "Ganhos de invasão +20% · Presentes de 10 dias de presença x2 · Etiqueta 👑 VIP", "Penghasilan menyusup +20% · Hadiah absen 10 hari 2x · Tanda 👑 VIP di atas kepala" },
 	{ "🔥 불사조 탈것", "🔥 Phoenix Mount", "🔥 フェニックス", "🔥 Montura Fénix", "🔥 Montaria Fênix", "🔥 Tunggangan Phoenix" },
 	{ "로벅스 전용 최강 탈것! 속도·침입 코인·경험치 +40%", "The strongest mount, Robux only! Speed, break-in coins and XP +40%", "Robux限定の最強の乗り物!スピード・侵入コイン・経験値+40%", "¡La montura más fuerte, solo con Robux! Velocidad, monedas de robo y XP +40%", "A montaria mais forte, só com Robux! Velocidade, moedas de invasão e XP +40%", "Tunggangan terkuat, khusus Robux! Kecepatan, koin menyusup, dan XP +40%" },
 	{ "💰 수익 2배", "💰 2x Income", "💰 収入2倍", "💰 Ganancias x2", "💰 Ganhos x2", "💰 Penghasilan 2x" },
@@ -56,4 +56,17 @@ return {
 	{ "30분 동안 아무도 내 집 가구를 못 훔쳐가요", "No one can steal furniture from your house for 30 minutes", "30分間、誰も家の家具を盗めない", "Nadie puede robar muebles de tu casa por 30 minutos", "Ninguém pode roubar móveis da sua casa por 30 minutos", "Tak ada yang bisa mencuri perabot rumahmu selama 30 menit" },
 	{ "🚀 성장 팩 (계정당 1번)", "🚀 Growth Pack (once per account)", "🚀 成長パック(1アカウント1回)", "🚀 Pack de crecimiento (1 por cuenta)", "🚀 Pacote de crescimento (1 por conta)", "🚀 Paket Berkembang (1x per akun)" },
 	{ "코인 150,000 + 경험치 2배 3시간 + 도난 방지 30분", "150,000 coins + 2x XP for 3 hours + 30 min Theft Shield", "コイン150,000+経験値2倍3時間+盗難防止30分", "150,000 monedas + XP x2 por 3 horas + antirrobo 30 min", "150.000 moedas + XP x2 por 3 horas + antirroubo 30 min", "150.000 koin + XP 2x selama 3 jam + anti maling 30 menit" },
+
+	-- 요일별 보너스·집 앞 간판
+	{ "🎁 오늘의 보너스", "🎁 Today's Bonus", "🎁 今日のボーナス", "🎁 Bono de hoy", "🎁 Bônus de hoje", "🎁 Bonus Hari Ini" },
+	{ "🎁 오늘의 보너스: %s 사면 → %s 추가", "🎁 Today's bonus: buy {1} → get extra {2}", "🎁 今日のボーナス:{1}を買うと → {2}を追加", "🎁 Bono de hoy: compra {1} → {2} extra", "🎁 Bônus de hoje: compre {1} → {2} extra", "🎁 Bonus hari ini: beli {1} → tambahan {2}" },
+	{ "🎁 오늘의 보너스! %s 추가!", "🎁 Today's bonus! Extra {1}!", "🎁 今日のボーナス!{1}を追加!", "🎁 ¡Bono de hoy! ¡{1} extra!", "🎁 Bônus de hoje! {1} extra!", "🎁 Bonus hari ini! Tambahan {1}!" },
+	{ "오늘 사면 %s 더 드려요!", "Buy today and get extra {1}!", "今日買うと{1}をプレゼント!", "¡Compra hoy y recibe {1} extra!", "Compre hoje e ganhe {1} extra!", "Beli hari ini, dapat tambahan {1}!" },
+	{ "⏰ 보너스 끝나기까지 %d시간 %d분", "⏰ Bonus ends in {1}h {2}m", "⏰ ボーナス終了まで{1}時間{2}分", "⏰ El bono termina en {1} h {2} min", "⏰ O bônus termina em {1}h {2}min", "⏰ Bonus berakhir dalam {1} jam {2} menit" },
+	{ "🛡️ 또 도둑맞기 전에!", "🛡️ Protect your house!", "🛡️ また盗まれる前に!", "🛡️ ¡Protege tu casa!", "🛡️ Proteja sua casa!", "🛡️ Lindungi rumahmu!" },
+	{ "🌱 처음 시작한다면", "🌱 Just starting out?", "🌱 はじめての人に", "🌱 ¿Recién empiezas?", "🌱 Começando agora?", "🌱 Baru mulai?" },
+	{ "자세히 보기", "View", "くわしく見る", "Ver", "Ver", "Lihat" },
+	{ "🪙 코인 2,000", "🪙 2,000 Coins", "🪙 コイン2,000", "🪙 2,000 monedas", "🪙 2.000 moedas", "🪙 2.000 Koin" },
+	{ "⚡ 경험치 부스트 15분", "⚡ XP Boost 15 min", "⚡ 経験値ブースト15分", "⚡ Impulso de XP 15 min", "⚡ Impulso de XP 15 min", "⚡ Boost XP 15 menit" },
+	{ "🛡️ 도난 방지 15분", "🛡️ Theft Shield 15 min", "🛡️ 盗難防止15分", "🛡️ Antirrobo 15 min", "🛡️ Antirroubo 15 min", "🛡️ Anti Maling 15 menit" },
 }

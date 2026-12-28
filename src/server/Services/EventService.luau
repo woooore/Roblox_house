@@ -31,7 +31,8 @@ local UFO_GOLD_CHANCE = 0.15
 
 local random = Random.new()
 local active: Events.Event? = nil
-local warnedFor = 0
+local WARN_SECONDS = { 60, 600, 1800 } -- 시작 1분·10분·30분 전에 알림
+local warned = ""
 local nextUfo = 0
 
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
@@ -87,7 +88,7 @@ local function stop(event: Events.Event)
 	if event.id == "crown" then
 		CrownEvent.stop()
 	end
-	notifyAll("🎉 이벤트가 끝났어요! 다음 주 토요일에 또 만나요", "info")
+	notifyAll("🎉 이벤트가 끝났어요! 다음 일정은 마트 앞 📢 게시판에 있어요", "info")
 end
 
 local function start(event: Events.Event)
@@ -119,11 +120,32 @@ local function check()
 		end
 		return
 	end
-	-- 5분 전에 한 번 알림
 	local upcoming, startsAt = Events.next(now)
-	if startsAt - now <= 300 and warnedFor ~= startsAt then
-		warnedFor = startsAt
-		notifyAll(string.format("⏰ 곧 이벤트가 시작돼요! %s", upcoming.name), "level")
+	local left = startsAt - now
+	for _, limit in ipairs(WARN_SECONDS) do
+		if left <= limit then
+			local key = string.format("%d/%d", startsAt, limit)
+			if warned ~= key then
+				warned = key
+				notifyAll(string.format("⏰ %d분 뒤 이벤트 시작! %s", math.ceil(left / 60), upcoming.name), "level")
+			end
+			break
+		end
+	end
+end
+
+-- 들어온 사람에게: 지금 열려 있거나 하루 안에 열릴 이벤트 안내
+function EventService.greet(player: Player)
+	local now = Workspace:GetServerTimeNow()
+	local event = Events.current(now)
+	if event then
+		notify(player, string.format("🔴 지금 이벤트 중! %s", event.name), "level")
+		return
+	end
+	local upcoming, startsAt = Events.next(now)
+	local left = math.floor(startsAt - now)
+	if left <= 86400 then
+		notify(player, string.format("📢 %d시간 %d분 뒤에 이벤트가 열려요! %s", left // 3600, left % 3600 // 60, upcoming.name), "level")
 	end
 end
 

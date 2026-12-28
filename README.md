@@ -23,7 +23,7 @@ src/
 │  ├─ HouseSkins           집 꾸미기 스킨 (벽·지붕·바닥 색, 스티커)
 │  ├─ FurnitureBuilder     카탈로그로 가구 3D 모델 만들기 (서버·클라 공용)
 │  ├─ Mounts               🦁 탈것 목록 (가격, 속도, 모양)
-│  ├─ Events               🎉 토요일 이벤트 일정 (미국 동부 오후 3시)
+│  ├─ Events               🎉 토요일 이벤트 일정 (한국·미국 동부 각각 오후 3시)
 │  ├─ Rewards              📅 10일 출석 선물 · 🎁 무료 뽑기 확률
 │  ├─ Monetization         현질 상품 목록 (ID, 가격) + 수익/경험치 배수 계산
 │  └─ Util.luau            숫자 포맷 등
@@ -67,6 +67,7 @@ src/
    ├─ UI/Attendance.luau   📅 10일 출석 달력
    ├─ UI/Invite.luau       👥 친구 초대 버튼
    ├─ UI/EventPanel.luau   🎉 미니맵 아래 이벤트 안내
+   ├─ EventBoard           📢 마트 앞 이벤트 게시판 (내 시간대로 일정 표시)
    ├─ IncomeLabels         가구 위 "+12/s" 표시
    ├─ UI/Gift.luau         🎁 뽑기 연출, 서버 전체 알림
    ├─ UI/Minimap.luau      오른쪽 위 마을 지도

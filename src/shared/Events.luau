@@ -1,7 +1,9 @@
 --[[
 	🎉 토요일 이벤트 일정. 서버와 클라이언트가 같은 계산을 씀.
 
-	- 매주 토요일 **미국 동부 오후 3시** (서부 낮 12시, 한국 일요일 새벽 5시 / 미국 서머타임 때 4시) 부터 1시간
+	- 매주 토요일 두 번, 1시간씩. 두 번 다 같은 이벤트이고 모든 서버에서 열림
+	  · 한국 토요일 오후 3시 (미국 동부 토요일 새벽 1시, 서머타임 때 2시)
+	  · 미국 동부 토요일 오후 3시 (서부 낮 12시, 한국 일요일 새벽 5시 / 미국 서머타임 때 4시)
 	- 한 번에 하나만 열림. LIST 순서대로 한 주에 하나씩 돌아감 → 4주에 한 바퀴
 	- 사람이 없어도 자동으로 열리고 닫힘
 	- 미리 해보기: Config.EVENT_TEST = "crown" 처럼 (Studio 에서만 적용)
@@ -22,7 +24,7 @@ local Events = {}
 
 local DAY = 86400
 Events.DURATION = 3600
-local LOCAL_HOUR = 15 -- 미국 동부 시각
+local LOCAL_HOUR = 15 -- 한국·미국 동부 각자의 오후 3시
 
 Events.LIST = {
 	{ id = "crown", name = "👑 왕관 뺏기", description = "왕관을 쓰고 있으면 코인! 부딪혀서 뺏으세요" },
@@ -39,11 +41,14 @@ local function nthSunday(year: number, month: number, n: number): number
 	return first + (7 - weekday) % 7 + (n - 1) * 7
 end
 
--- 이 토요일의 시작 시각. 미국 서머타임(3월 둘째 일요일 ~ 11월 첫째 일요일)이면 1시간 빨라짐
-local function startOf(saturday: number): number
+-- 이 토요일에 열리는 시각들 (빠른 순서: 한국, 미국). 미국 서머타임(3월 둘째 일요일 ~ 11월 첫째 일요일)이면 1시간 빨라짐
+local function startsOf(saturday: number): { number }
 	local year = os.date("!*t", saturday * DAY).year
 	local summer = saturday >= nthSunday(year, 3, 2) and saturday < nthSunday(year, 11, 1)
-	return saturday * DAY + (LOCAL_HOUR + (if summer then 4 else 5)) * 3600
+	return {
+		saturday * DAY + (LOCAL_HOUR - 9) * 3600,
+		saturday * DAY + (LOCAL_HOUR + (if summer then 4 else 5)) * 3600,
+	}
 end
 
 local function eventOf(saturday: number): Event
@@ -72,9 +77,10 @@ function Events.current(now: number): (Event?, number)
 		return test, (now // Events.DURATION + 1) * Events.DURATION
 	end
 	local saturday = saturdayOf(now)
-	local start = startOf(saturday)
-	if now >= start and now < start + Events.DURATION then
-		return eventOf(saturday), start + Events.DURATION
+	for _, start in ipairs(startsOf(saturday)) do
+		if now >= start and now < start + Events.DURATION then
+			return eventOf(saturday), start + Events.DURATION
+		end
 	end
 	return nil, 0
 end
@@ -87,10 +93,21 @@ end
 -- 다음에 열릴 이벤트와 시작 시각
 function Events.next(now: number): (Event, number)
 	local saturday = saturdayOf(now)
-	if now >= startOf(saturday) then
-		saturday += 7
+	for _, start in ipairs(startsOf(saturday)) do
+		if now < start then
+			return eventOf(saturday), start
+		end
 	end
-	return eventOf(saturday), startOf(saturday)
+	return eventOf(saturday + 7), startsOf(saturday + 7)[1]
+end
+
+-- 그 시각이 들어 있는 주의 이벤트 / 열리는 시각들 (게시판용)
+function Events.ofWeek(at: number): Event
+	return eventOf(saturdayOf(at))
+end
+
+function Events.sessionsOf(at: number): { number }
+	return startsOf(saturdayOf(at))
 end
 
 return Events

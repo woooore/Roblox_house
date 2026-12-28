@@ -141,6 +141,8 @@ local function onPlayerAdded(player: Player)
 	sendHome(player)
 	notify(player, "환영해요! 여기가 당신의 집이에요 🏠 마을 가운데 마트에서 가구를, 그 옆 광장에서 🦁 탈것을 코인으로 사보세요", "info")
 
+	EventService.greet(player)
+
 	-- 📅 10일 출석 선물 (받은 날에만 달력을 띄움)
 	local reward, days = DataService.claimDaily(player)
 	if reward > 0 then

@@ -118,7 +118,7 @@ Monetization.PASSES = {
 Monetization.PRODUCTS = {
 	{
 		key = "StarterPack",
-		id = 0,
+		id = 3754277170,
 		name = "🎁 스타터 팩 (계정당 1번)",
 		description = "코인 30,000 + 경험치 2배 1시간. 처음 시작할 때 딱!",
 		robux = 49,
@@ -128,7 +128,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "ServerParty10",
-		id = 0,
+		id = 3754280180,
 		name = "🎉 서버 코인 파티 (10분)",
 		description = "이 서버의 모두가 10분간 침입 수익 2배! 내 이름이 크게 떠요",
 		robux = 99,
@@ -136,7 +136,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Coins10k",
-		id = 0,
+		id = 3754277562,
 		name = "🪙 코인 10,000",
 		description = "코인 10,000개 즉시 지급",
 		robux = 25,
@@ -144,7 +144,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Coins60k",
-		id = 0,
+		id = 3754277679,
 		name = "💵 코인 60,000",
 		description = "코인 60,000개 즉시 지급 (20% 보너스)",
 		robux = 125,
@@ -152,7 +152,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Coins300k",
-		id = 0,
+		id = 3754277873,
 		name = "💰 코인 300,000",
 		description = "코인 300,000개 즉시 지급 (50% 보너스)",
 		robux = 499,
@@ -160,7 +160,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Coins1M",
-		id = 0,
+		id = 3754278015,
 		name = "🏦 코인 1,000,000",
 		description = "코인 1,000,000개 즉시 지급 (가장 큰 보너스)",
 		robux = 1299,
@@ -168,7 +168,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "XpBoost30",
-		id = 0,
+		id = 3754278411,
 		name = "⚡ 경험치 부스트 30분",
 		description = "30분 동안 경험치 2배 (여러 번 사면 시간 누적)",
 		robux = 49,
@@ -176,7 +176,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Invisible60",
-		id = 0,
+		id = 3754279577,
 		name = "👻 투명 물약 (1분)",
 		description = "1분 동안 투명! 경비견·CCTV·알림벨에 안 걸림 (집주인 몸에 닿으면 잡혀요)",
 		robux = 29,
@@ -184,7 +184,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Speed60",
-		id = 0,
+		id = 3754278814,
 		name = "⚡ 스피드 물약 (1분)",
 		description = "1분 동안 이동속도 1.5배",
 		robux = 19,
@@ -192,7 +192,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Speed600",
-		id = 0,
+		id = 3754279160,
 		name = "🚀 스피드 물약 (10분)",
 		description = "10분 동안 이동속도 1.5배 (1분짜리보다 훨씬 이득)",
 		robux = 79,
@@ -201,7 +201,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "XpBoost120",
-		id = 0,
+		id = 3754278578,
 		name = "⚡ 경험치 부스트 2시간",
 		description = "2시간 동안 경험치 2배 (여러 번 사면 시간 누적)",
 		robux = 149,
@@ -209,7 +209,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Invisible300",
-		id = 0,
+		id = 3754279750,
 		name = "👻 투명 물약 (5분)",
 		description = "5분 동안 투명! 집주인 몸에 닿으면 잡혀요",
 		robux = 99,
@@ -218,7 +218,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "Shield30",
-		id = 0,
+		id = 3754280006,
 		name = "🛡️ 도난 방지 (30분)",
 		description = "30분 동안 아무도 내 집 가구를 못 훔쳐가요",
 		robux = 49,
@@ -226,7 +226,7 @@ Monetization.PRODUCTS = {
 	},
 	{
 		key = "GrowthPack",
-		id = 0,
+		id = 3754277366,
 		name = "🚀 성장 팩 (계정당 1번)",
 		description = "코인 150,000 + 경험치 2배 3시간 + 도난 방지 30분",
 		robux = 299,

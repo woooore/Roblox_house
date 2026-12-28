@@ -13,6 +13,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -140,6 +141,10 @@ local function hide(player: Player, item: Item)
 	end
 	if FurnitureService.isCarrying(player) then
 		notify(player, "물건을 들고는 숨을 수 없어요", "fail")
+		return
+	end
+	if Workspace:GetAttribute("CrownHolderId") == player.UserId then
+		notify(player, "👑 왕관을 쓰고 있는 동안은 집에 들어가거나 숨을 수 없어요!", "fail")
 		return
 	end
 	local plot = item.plot

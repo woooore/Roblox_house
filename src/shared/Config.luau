@@ -77,7 +77,7 @@ Config.CROWN_PER_LEVEL = 50 -- 👑 왕관을 쓰고 있을 때 초당 코인 = 
 Config.CROWN_SPEED = 0.88 -- 👑 왕관을 쓰면 이만큼 느려짐 (쫓는 사람이 따라잡을 수 있게)
 Config.BLACKOUT_INCOME_MULT = 1.5 -- 🌙 대정전 때 침입 수익 (밤 1.5배와 곱해짐)
 -- 이벤트 미리 해보기 (Studio 에서만 적용. "" 이면 실제 일정대로)
--- "crown" 왕관 뺏기 | "golden" 골든 러시 | "ufo" UFO 습격 | "blackout" 대정전
+-- "crown" 왕관 뺏기 | "golden" 골든 러시 | "ufo" UFO 습격 | "blackout" 대정전 | "all" 2분마다 차례로
 Config.EVENT_TEST = ""
 
 -- 📅 출석 선물·🎁 무료 뽑기 숫자는 Rewards.luau

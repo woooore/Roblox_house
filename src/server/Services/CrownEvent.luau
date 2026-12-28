@@ -4,7 +4,11 @@
 	- 길 한가운데 왕관이 하나 놓임. 가까이 가면 머리에 씀
 	- 쓰고 있는 동안 초당 레벨 × Config.CROWN_PER_LEVEL 코인. 대신 조금 느려짐
 	- 다른 사람이 몸으로 부딪히면 그 사람이 왕관을 가져감 (가져간 직후 3초는 안전)
-	- 가구에 숨거나, 쓰러지거나, 나가면 그 자리에 떨어짐
+	- 쓰고 있는 동안은 집(내 집도 남의 집도)에 못 들어가고, 가구에 못 숨음
+	  · 집: 내 화면의 투명한 벽(src/client/CrownBarrier.luau) + 뚫고 들어가면 여기서 밖으로 되돌림
+	  · 숨기: HideService 가 막음
+	  · 집 안에 있는 사람은 벽 너머로 왕관을 가져갈 수 없음
+	- 쓰러지거나, 나가면 그 자리에 떨어짐
 	- 끝날 때 가장 오래 쓴 사람이 우승 → 한정 가구를 집 마당에 놓아 줌
 
 	Attribute: Workspace.CrownHolder (쓰고 있는 사람 이름), CrownHolderId / player.CrownSeconds
@@ -15,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local HouseStages = require(ReplicatedStorage.Shared.HouseStages)
 local MapLayout = require(ReplicatedStorage.Shared.MapLayout)
 local DataService = require(script.Parent.DataService)
 local FurnitureService = require(script.Parent.FurnitureService)
@@ -38,6 +43,8 @@ local lastPosition = START
 local safeUntil = 0
 local droppedAt = 0
 local payTimer = 0
+local warnedAt = 0 -- "집에 못 들어가요" 알림이 도배되지 않게
+local NO_HOUSE = "👑 왕관을 쓰고 있는 동안은 집에 들어가거나 숨을 수 없어요!"
 
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
@@ -46,6 +53,16 @@ local function getRoot(player: Player): BasePart?
 		return nil
 	end
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- 집 건물 안(또는 지붕 위)인지. 마당은 괜찮음
+local function isAtHouse(position: Vector3): boolean
+	local plot = PlotService.getPlotAt(position)
+	if not plot or not plot.owner then
+		return false
+	end
+	local stageNumber = plot.model:GetAttribute("HouseStage") or 0
+	return HouseStages.isInside(stageNumber, plot.cframe, Vector3.new(position.X, plot.cframe.Position.Y + 1, position.Z))
 end
 
 local function buildCrown(): Model
@@ -158,6 +175,7 @@ local function wear(player: Player)
 	Workspace:SetAttribute("CrownHolder", player.DisplayName)
 	Workspace:SetAttribute("CrownHolderId", player.UserId)
 	notify(player, "👑 왕관을 썼어요! 부딪히면 뺏기니까 도망치세요!", "level")
+	notify(player, NO_HOUSE, "info")
 	if previous then
 		notify(previous, string.format("👑 %s님에게 왕관을 뺏겼어요! 부딪혀서 되찾으세요!", player.DisplayName), "fail")
 	end
@@ -170,7 +188,7 @@ local function findGrabber(position: Vector3): Player?
 		if player ~= holder and player:GetAttribute("DataLoaded") and not player:GetAttribute("Hidden") then
 			local root = getRoot(player)
 			local distance = if root then (root.Position - position).Magnitude else math.huge
-			if distance <= bestDistance then
+			if distance <= bestDistance and not isAtHouse((root :: BasePart).Position) then
 				best = player
 				bestDistance = distance
 			end
@@ -205,9 +223,20 @@ function CrownEvent.step(dt: number)
 			placeAt(Vector3.new(lastPosition.X, START.Y, lastPosition.Z))
 			return
 		end
-		lastPosition = root.Position
+		if isAtHouse(root.Position) then
+			-- 마지막으로 집 밖에 있던 곳으로 되돌림
+			local character = wearing.Character :: Model
+			character:PivotTo(character:GetPivot().Rotation + lastPosition + Vector3.new(0, 1, 0))
+			root.AssemblyLinearVelocity = Vector3.zero
+			if os.clock() - warnedAt > 3 then
+				warnedAt = os.clock()
+				notify(wearing, NO_HOUSE, "fail")
+			end
+		else
+			lastPosition = root.Position
+		end
 		if os.clock() >= safeUntil then
-			local thief = findGrabber(root.Position)
+			local thief = findGrabber(lastPosition)
 			if thief then
 				wear(thief)
 				return

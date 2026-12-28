@@ -68,6 +68,8 @@ src/
    ├─ UI/Invite.luau       👥 친구 초대 버튼
    ├─ UI/EventPanel.luau   🎉 미니맵 아래 이벤트 안내
    ├─ EventBoard           📢 마트 앞 이벤트 게시판 (내 시간대로 일정 표시)
+   ├─ EventScene           🎉 이벤트 동안 풍선 아치·조명·종이로 마을 꾸미기, 시작 안내
+   ├─ CrownBarrier         👑 왕관 쓴 사람이 집에 못 들어가게 하는 벽
    ├─ IncomeLabels         가구 위 "+12/s" 표시
    ├─ UI/Gift.luau         🎁 뽑기 연출, 서버 전체 알림
    ├─ UI/Minimap.luau      오른쪽 위 마을 지도

@@ -6,7 +6,7 @@
 	  · 미국 동부 토요일 오후 3시 (서부 낮 12시, 한국 일요일 새벽 5시 / 미국 서머타임 때 4시)
 	- 한 번에 하나만 열림. LIST 순서대로 한 주에 하나씩 돌아감 → 4주에 한 바퀴
 	- 사람이 없어도 자동으로 열리고 닫힘
-	- 미리 해보기: Config.EVENT_TEST = "crown" 처럼 (Studio 에서만 적용)
+	- 미리 해보기: Config.EVENT_TEST = "crown" 처럼. "all" 이면 2분마다 하나씩 돌아감 (Studio 에서만 적용)
 	- 실제 진행은 src/server/Services/EventService.luau
 ]]
 
@@ -24,6 +24,7 @@ local Events = {}
 
 local DAY = 86400
 Events.DURATION = 3600
+local TEST_SECONDS = 120 -- EVENT_TEST = "all" 일 때 이벤트 하나의 길이
 local LOCAL_HOUR = 15 -- 한국·미국 동부 각자의 오후 3시
 
 Events.LIST = {
@@ -72,6 +73,10 @@ end
 
 -- 지금 열린 이벤트와 끝나는 시각 (없으면 nil)
 function Events.current(now: number): (Event?, number)
+	if RunService:IsStudio() and Config.EVENT_TEST == "all" then
+		local turn = now // TEST_SECONDS
+		return Events.LIST[turn % #Events.LIST + 1], (turn + 1) * TEST_SECONDS
+	end
 	local test = if RunService:IsStudio() and Config.EVENT_TEST ~= "" then Events.get(Config.EVENT_TEST) else nil
 	if test then
 		return test, (now // Events.DURATION + 1) * Events.DURATION

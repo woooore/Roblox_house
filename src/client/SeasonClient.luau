@@ -62,6 +62,8 @@ local function isCovered(position: Vector3): boolean
 	return Workspace:Raycast(position, Vector3.new(0, 80, 0), params) ~= nil
 end
 
+SeasonClient.isCovered = isCovered -- EventScene 도 씀
+
 function SeasonClient.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "SeasonEffects"

@@ -71,6 +71,7 @@ local function isAllowed(prompt: ProximityPrompt): boolean
 			and not isMine
 			and not carrying
 			and model:GetAttribute("Occupied") ~= true
+			and Workspace:GetAttribute("CrownHolderId") ~= player.UserId -- 👑 왕관을 쓰면 못 숨음
 	elseif role == "search" then
 		return state == "placed" and isMine
 	elseif role == "tint" then
@@ -176,6 +177,7 @@ local function watchFolder(folder: Instance)
 end
 
 function PromptFilter.start()
+	Workspace:GetAttributeChangedSignal("CrownHolderId"):Connect(refreshAll)
 	watchFolder(Workspace:WaitForChild("Plots")) -- 집 확장 표지판
 	watchFolder(Workspace:WaitForChild("Furniture"))
 

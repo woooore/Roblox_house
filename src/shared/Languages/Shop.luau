@@ -29,7 +29,7 @@ return {
 	{ "코인 30,000 + 경험치 2배 1시간. 처음 시작할 때 딱!", "30,000 coins + 2x XP for 1 hour. Perfect for beginners!", "コイン30,000+経験値2倍1時間。始めたばかりの人にぴったり!", "30,000 monedas + XP x2 por 1 hora. ¡Ideal para empezar!", "30.000 moedas + XP x2 por 1 hora. Perfeito para começar!", "30.000 koin + XP 2x selama 1 jam. Pas untuk pemula!" },
 	{ "🎉 서버 코인 파티 (10분)", "🎉 Server Coin Party (10 min)", "🎉 サーバーコインパーティー(10分)", "🎉 Fiesta de monedas del servidor (10 min)", "🎉 Festa de moedas do servidor (10 min)", "🎉 Pesta Koin Server (10 menit)" },
 	{ "이 서버의 모두가 10분간 침입 수익 2배! 내 이름이 크게 떠요", "Everyone on this server earns 2x break-in income for 10 minutes! Your name is shown to all", "サーバー全員が10分間、侵入収入2倍!あなたの名前が大きく表示されます", "¡Todos en el servidor ganan x2 en robos por 10 minutos! Tu nombre aparece en grande", "Todos no servidor ganham x2 em invasões por 10 minutos! Seu nome aparece em destaque", "Semua orang di server dapat penghasilan menyusup 2x selama 10 menit! Namamu ditampilkan besar" },
-	{ "🪙 코인 10,000", "🪙 10,000 Coins", "🪙 コイン10,000", "🪙 10,000 monedas", "🪙 10.000 moedas", "🪙 10.000 Koin" },
+	{ "👛 코인 10,000", "👛 10,000 Coins", "👛 コイン10,000", "👛 10,000 monedas", "👛 10.000 moedas", "👛 10.000 Koin" },
 	{ "코인 10,000개 즉시 지급", "Get 10,000 coins instantly", "コイン10,000枚をすぐに獲得", "Recibe 10,000 monedas al instante", "Receba 10.000 moedas na hora", "Langsung dapat 10.000 koin" },
 	{ "💵 코인 60,000", "💵 60,000 Coins", "💵 コイン60,000", "💵 60,000 monedas", "💵 60.000 moedas", "💵 60.000 Koin" },
 	{ "코인 60,000개 즉시 지급 (20% 보너스)", "Get 60,000 coins instantly (20% bonus)", "コイン60,000枚をすぐに獲得(20%ボーナス)", "Recibe 60,000 monedas al instante (20% extra)", "Receba 60.000 moedas na hora (20% de bônus)", "Langsung dapat 60.000 koin (bonus 20%)" },
@@ -66,7 +66,7 @@ return {
 	{ "🛡️ 또 도둑맞기 전에!", "🛡️ Protect your house!", "🛡️ また盗まれる前に!", "🛡️ ¡Protege tu casa!", "🛡️ Proteja sua casa!", "🛡️ Lindungi rumahmu!" },
 	{ "🌱 처음 시작한다면", "🌱 Just starting out?", "🌱 はじめての人に", "🌱 ¿Recién empiezas?", "🌱 Começando agora?", "🌱 Baru mulai?" },
 	{ "자세히 보기", "View", "くわしく見る", "Ver", "Ver", "Lihat" },
-	{ "🪙 코인 2,000", "🪙 2,000 Coins", "🪙 コイン2,000", "🪙 2,000 monedas", "🪙 2.000 moedas", "🪙 2.000 Koin" },
+	{ "👛 코인 2,000", "👛 2,000 Coins", "👛 コイン2,000", "👛 2,000 monedas", "👛 2.000 moedas", "👛 2.000 Koin" },
 	{ "⚡ 경험치 부스트 15분", "⚡ XP Boost 15 min", "⚡ 経験値ブースト15分", "⚡ Impulso de XP 15 min", "⚡ Impulso de XP 15 min", "⚡ Boost XP 15 menit" },
 	{ "🛡️ 도난 방지 15분", "🛡️ Theft Shield 15 min", "🛡️ 盗難防止15分", "🛡️ Antirrobo 15 min", "🛡️ Antirroubo 15 min", "🛡️ Anti Maling 15 menit" },
 }

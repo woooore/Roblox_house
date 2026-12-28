@@ -137,7 +137,7 @@ Monetization.PRODUCTS = {
 	{
 		key = "Coins10k",
 		id = 3754277562,
-		name = "🪙 코인 10,000",
+		name = "👛 코인 10,000",
 		description = "코인 10,000개 즉시 지급",
 		robux = 25,
 		coins = 10000,
@@ -241,7 +241,7 @@ Monetization.PRODUCTS = {
 -- 간판·상점에 남은 시간이 표시되고 서버도 그날에만 줌 → 매일 같은 걸 "오늘만" 이라고 쓰지 않기
 Monetization.DAILY_BONUS = {
 	{ product = "XpBoost120", text = "⚡ 경험치 부스트 30분", boostMinutes = 30 },
-	{ product = "Coins10k", text = "🪙 코인 2,000", coins = 2000 },
+	{ product = "Coins10k", text = "👛 코인 2,000", coins = 2000 },
 	{ product = "XpBoost30", text = "⚡ 경험치 부스트 15분", boostMinutes = 15 },
 	{ product = "Coins60k", text = "⚡ 경험치 부스트 30분", boostMinutes = 30 },
 	{ product = "Speed600", text = "👻 투명 물약 (1분)", potion = "invisible", potionSeconds = 60 },

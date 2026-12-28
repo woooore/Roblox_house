@@ -180,7 +180,7 @@ local function buildMart(mart: MapLayout.Mart)
 	model.Parent = Workspace
 end
 
-local function onBuyRequest(player: Player, slotIndex: any, itemId: any)
+local function onBuyRequest(player: Player, slotIndex: any, itemId: any, variant: any)
 	if type(slotIndex) ~= "number" or slotIndex % 1 ~= 0 or slotIndex < 1 or slotIndex > Conveyor.SLOT_COUNT then
 		return
 	end
@@ -196,14 +196,17 @@ local function onBuyRequest(player: Player, slotIndex: any, itemId: any)
 	-- 지금(또는 방금 전 교체 직전) 그 칸에 그 가구가 있었는지
 	local serverNow = Workspace:GetServerTimeNow()
 	local checkTime = serverNow
-	if Conveyor.itemAt(slotIndex, serverNow) ~= itemId then
+	local function matches(at: number): boolean
+		return Conveyor.itemAt(slotIndex, at) == itemId and Conveyor.variantAt(slotIndex, at) == variant
+	end
+	if not matches(serverNow) then
 		checkTime = serverNow - 2
-		if Conveyor.itemAt(slotIndex, checkTime) ~= itemId then
+		if not matches(checkTime) then
 			notify(player, "앗, 방금 다른 가구로 바뀌었어요!", "fail")
 			return
 		end
 	end
-	local def = FurnitureCatalog.get(itemId)
+	local def = Conveyor.defAt(slotIndex, checkTime)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not def or not root then

@@ -27,6 +27,9 @@ local PerkService = require(Services.PerkService)
 local EasterEggService = require(Services.EasterEggService)
 local NeighborService = require(Services.NeighborService)
 local GiftService = require(Services.GiftService)
+local IncomeService = require(Services.IncomeService)
+local FriendService = require(Services.FriendService)
+local EventService = require(Services.EventService)
 
 -- 클라이언트 통신용 RemoteEvent
 local remotes = Instance.new("Folder")
@@ -83,6 +86,9 @@ MountShopService.init()
 PerkService.init()
 EasterEggService.init()
 GiftService.init(notify, giftRemote)
+IncomeService.init()
+FriendService.init(notify)
+EventService.init(notify)
 NeighborService.init(notify) -- 플레이어가 집터를 받기 전에
 
 local function sendHome(player: Player)

@@ -21,7 +21,7 @@ local Conveyor = require(ReplicatedStorage.Shared.Conveyor)
 local ConveyorClient = {}
 
 type Slot = {
-	itemId: string,
+	def: FurnitureCatalog.ItemDef,
 	model: Model,
 	priceLabel: TextLabel,
 	badge: TextLabel,
@@ -50,11 +50,7 @@ function ConveyorClient.start()
 
 	local slots: { [number]: Slot } = {}
 
-	local function buildSlot(slotIndex: number, itemId: string): Slot?
-		local def = FurnitureCatalog.get(itemId)
-		if not def then
-			return nil
-		end
+	local function buildSlot(slotIndex: number, def: FurnitureCatalog.ItemDef): Slot
 		local model = FurnitureBuilder.build(def, nil, { noLight = true })
 		model.Name = "Belt_" .. slotIndex
 		for _, part in ipairs(model:GetDescendants()) do
@@ -83,34 +79,33 @@ function ConveyorClient.start()
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = root
 		prompt.Triggered:Connect(function()
-			buyRemote:FireServer(slotIndex, itemId)
+			buyRemote:FireServer(slotIndex, def.id, def.variant)
 		end)
 
 		model.Parent = folder
-		return { itemId = itemId, model = model, priceLabel = priceLabel, badge = badge, prompt = prompt }
+		return { def = def, model = model, priceLabel = priceLabel, badge = badge, prompt = prompt }
 	end
 
 	local function refreshSlot(slotIndex: number, now: number)
-		local itemId = Conveyor.itemAt(slotIndex, now)
+		local def = Conveyor.defAt(slotIndex, now)
+		if not def then
+			return
+		end
 		local slot = slots[slotIndex]
-		if not slot or slot.itemId ~= itemId then
+		if not slot or slot.def ~= def then
 			if slot then
 				slot.model:Destroy()
 			end
-			slot = buildSlot(slotIndex, itemId) :: Slot
+			slot = buildSlot(slotIndex, def)
 			slots[slotIndex] = slot
 		end
-		if not slot then
-			return
-		end
-		local def = FurnitureCatalog.get(itemId) :: FurnitureCatalog.ItemDef
 		local price = Conveyor.priceAt(slotIndex, now)
 		local sale = Conveyor.isSale(slotIndex, now)
 		local isNew = Conveyor.isNew(slotIndex, now)
 		slot.badge.Text = if sale then string.format("🔥 %d%% 할인!", math.floor(Conveyor.SALE_DISCOUNT * 100 + 0.5)) elseif isNew then "🆕 신상" else ""
 		slot.priceLabel.Text = if sale
 			then string.format("%s → %s", Util.formatNumber(def.price), Util.formatNumber(price))
-			else string.format("%s %s", Util.formatNumber(price), Config.CURRENCY_NAME)
+			else string.format("%s · +%s/s", Util.formatNumber(price), Util.formatNumber(FurnitureCatalog.incomeOf(def)))
 		slot.prompt.ObjectText = string.format("%s · %s %s · 무게 %d", def.name, Util.formatNumber(price), Config.CURRENCY_NAME, def.weight)
 	end
 

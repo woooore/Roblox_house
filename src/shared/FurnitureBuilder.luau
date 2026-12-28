@@ -13,6 +13,34 @@ local FurnitureCatalog = require(ReplicatedStorage.Shared.FurnitureCatalog)
 
 local FurnitureBuilder = {}
 
+-- 🌟 골든 / 🌈 레인보우: 색을 덮고 반짝이를 붙임
+local function applyVariant(model: Model, def: FurnitureCatalog.ItemDef)
+	local gold = def.variant == "gold"
+	for i in ipairs(def.parts) do
+		local part = model:FindFirstChild("Part" .. i) :: BasePart?
+		if part then
+			if gold then
+				part.Color = part.Color:Lerp(Color3.fromRGB(255, 195, 45), 0.8)
+				part.Material = Enum.Material.SmoothPlastic
+				part.Reflectance = 0.25
+			else
+				part.Color = Color3.fromHSV((i / math.max(#def.parts, 6)) % 1, 0.65, 1)
+				part.Material = Enum.Material.Neon
+			end
+		end
+	end
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Rate = if gold then 4 else 8
+	sparkle.Lifetime = NumberRange.new(0.8, 1.4)
+	sparkle.Speed = NumberRange.new(1, 2)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Size = NumberSequence.new(0.35, 0)
+	sparkle.LightEmission = 1
+	sparkle.Color = ColorSequence.new(if gold then Color3.fromRGB(255, 225, 120) else Color3.fromRGB(255, 170, 250))
+	sparkle.Parent = model.PrimaryPart
+	model:SetAttribute("Variant", def.variant)
+end
+
 -- options.noLight = true 면 불빛(PointLight)을 안 붙임 (마트 벨트처럼 많이 띄울 때)
 function FurnitureBuilder.build(def: FurnitureCatalog.ItemDef, tintId: string?, options: { noLight: boolean? }?): Model
 	local model = Instance.new("Model")
@@ -70,6 +98,9 @@ function FurnitureBuilder.build(def: FurnitureCatalog.ItemDef, tintId: string?, 
 
 	model:SetAttribute("ItemId", def.id)
 	FurnitureBuilder.applyTint(model, def, tintId)
+	if def.variant then
+		applyVariant(model, def)
+	end
 	return model
 end
 

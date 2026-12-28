@@ -37,6 +37,8 @@ export type ItemDef = {
 	parts: { PartDef },
 	tintable: boolean,
 	lightRange: number?,
+	limited: boolean?, -- 🎉 이벤트에서만 나옴 (마트에 안 나옴)
+	variant: string?, -- "gold" | "rainbow" (FurnitureCatalog.VARIANTS)
 }
 
 export type Tint = {
@@ -1128,6 +1130,27 @@ s, p = slideT(RGB(80, 180, 90)); addItem("slide", "미끄럼틀", 25000, 10, s, 
 s, p = poolT(10, 8, WHITE, false); addItem("pool", "수영장", 60000, 18, s, p, "물속")
 s, p = poolT(16, 11, RGB(235, 230, 215), true); addItem("pool_big", "대저택 수영장 (다이빙대)", 180000, 25, s, p, "물속")
 
+-- 🎉 토요일 이벤트 한정 (마트 평소 진열에는 안 나옴. 수익 2배)
+local function crownT()
+	return shape(3, 4, 3, function(add, addCyl)
+		add(2.4, 1.4, 2.4, 0, 0, 0, RGB(90, 30, 110), M.Marble)
+		addCyl(2.2, 0.7, 0, 1.6, 0, GOLD, M.Foil)
+		for i = 0, 5 do
+			local angle = i / 6 * math.pi * 2
+			add(0.35, 1.2, 0.35, math.cos(angle) * 0.9, 2.2, math.sin(angle) * 0.9, if i % 2 == 0 then GOLD else RGB(255, 70, 90), M.Neon)
+		end
+	end)
+end
+local function addLimited(...)
+	addItem(...)
+	items[#items].limited = true
+end
+s, p = crownT(); addLimited("champion_crown", "챔피언 왕관", 100000, 10, s, p)
+s, p = statueT(RGB(90, 230, 110), M.Neon, 7); addLimited("alien_statue", "외계인 동상", 90000, 14, s, p)
+s, p = crystalTowerT(RGB(120, 255, 140)); addLimited("alien_crystal", "외계 수정탑", 70000, 10, s, p)
+s, p = bedT(RGB(60, 50, 110), RGB(130, 90, 230), 6, 8, true); addLimited("space_bed", "우주 침대", 60000, 12, s, p, "침대 밑")
+s, p = floorLampT(SILVER, RGB(190, 215, 255), 8, 2.4); addLimited("moon_lamp", "달빛 조명", 50000, 6, s, p)
+
 local FurnitureCatalog = {}
 FurnitureCatalog.list = items
 FurnitureCatalog.byId = {} :: { [string]: ItemDef }
@@ -1139,7 +1162,9 @@ table.sort(items, function(a, b)
 end)
 for _, def in ipairs(items) do
 	FurnitureCatalog.byId[def.id] = def
-	table.insert(FurnitureCatalog.byTier[def.tier], def)
+	if not def.limited then
+		table.insert(FurnitureCatalog.byTier[def.tier], def)
+	end
 end
 
 -- 🎨 가구 색 (놓은 뒤 바꿀 수 있음). ✨ 는 프리미엄 인테리어 게임패스
@@ -1163,8 +1188,41 @@ FurnitureCatalog.TINTS = {
 	{ id = "marble", name = "✨ 대리석", color = RGB(240, 238, 232), material = M.Marble, pass = "PremiumSkins" },
 } :: { Tint }
 
-function FurnitureCatalog.get(id: string): ItemDef?
-	return FurnitureCatalog.byId[id]
+-- 🌟 특별 가구. chance = 마트에 새로 들어올 때 확률, eventChance = 골든 러시 때 확률
+-- price 배수보다 income 배수가 커서 훔칠 가치가 큼
+FurnitureCatalog.VARIANTS = {
+	gold = { name = "🌟 골든 %s", price = 2.5, income = 3, chance = 0.06, eventChance = 0.35 },
+	rainbow = { name = "🌈 레인보우 %s", price = 6, income = 8, chance = 0.015, eventChance = 0.08 },
+}
+
+local variantCache: { [string]: ItemDef } = {}
+
+-- variant 를 주면 이름·가격이 바뀐 특별 가구. 모르는 variant 면 보통 가구
+function FurnitureCatalog.get(id: string, variant: string?): ItemDef?
+	local def = FurnitureCatalog.byId[id]
+	local info = if variant then FurnitureCatalog.VARIANTS[variant] else nil
+	if not def or not info then
+		return def
+	end
+	local key = variant .. ":" .. id
+	local special = variantCache[key]
+	if not special then
+		special = table.clone(def)
+		special.name = string.format(info.name, def.name)
+		special.price = math.floor(def.price * info.price)
+		special.tintable = false
+		special.variant = variant
+		variantCache[key] = special
+	end
+	return special
+end
+
+-- 집에 놓았을 때 초당 버는 코인. 비쌀수록 많지만, 비싼 만큼 그대로 늘지는 않음
+function FurnitureCatalog.incomeOf(def: ItemDef): number
+	local base = FurnitureCatalog.byId[def.id].price
+	local info = if def.variant then FurnitureCatalog.VARIANTS[def.variant] else nil
+	local income = base ^ 0.6 / 25 * (if info then info.income else 1) * (if def.limited then 2 else 1)
+	return math.max(1, math.floor(income + 0.5))
 end
 
 function FurnitureCatalog.getTint(id: string?): Tint?

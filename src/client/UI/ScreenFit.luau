@@ -16,7 +16,7 @@ local ScreenFit = {}
 local BASE_WIDTH, BASE_HEIGHT = 1000, 560
 local MIN_SCALE = 0.5
 
-local SCREENS = { "Hud", "Shop", "Minimap", "Decorate", "TintPicker", "MountPanel", "Attendance", "Gift" }
+local SCREENS = { "Hud", "Shop", "Minimap", "Decorate", "TintPicker", "MountPanel", "Attendance", "Gift", "Invite" }
 
 -- 휴대폰: 왼쪽 아래는 이동 조작 자리라서 버튼은 아래 가운데, 돈 표시는 왼쪽 중간으로
 local TOUCH_POSITIONS = {
@@ -27,13 +27,16 @@ local TOUCH_POSITIONS = {
 		return UDim2.new(0, 14, 0.5, 4 + 26 * scale)
 	end,
 	OpenShop = function(scale: number)
-		return UDim2.new(0.5, -173 * scale, 1, -10)
+		return UDim2.new(0.5, -252 * scale, 1, -10)
 	end,
 	OpenDecorate = function(scale: number)
-		return UDim2.new(0.5, -55 * scale, 1, -10)
+		return UDim2.new(0.5, -134 * scale, 1, -10)
 	end,
 	OpenMounts = function(scale: number)
-		return UDim2.new(0.5, 63 * scale, 1, -10)
+		return UDim2.new(0.5, -16 * scale, 1, -10)
+	end,
+	OpenInvite = function(scale: number)
+		return UDim2.new(0.5, 102 * scale, 1, -10)
 	end,
 }
 

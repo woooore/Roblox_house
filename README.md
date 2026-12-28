@@ -23,6 +23,7 @@ src/
 │  ├─ HouseSkins           집 꾸미기 스킨 (벽·지붕·바닥 색, 스티커)
 │  ├─ FurnitureBuilder     카탈로그로 가구 3D 모델 만들기 (서버·클라 공용)
 │  ├─ Mounts               🦁 탈것 목록 (가격, 속도, 모양)
+│  ├─ Events               🎉 토요일 이벤트 일정 (미국 동부 오후 3시)
 │  ├─ Rewards              📅 10일 출석 선물 · 🎁 무료 뽑기 확률
 │  ├─ Monetization         현질 상품 목록 (ID, 가격) + 수익/경험치 배수 계산
 │  └─ Util.luau            숫자 포맷 등
@@ -42,6 +43,10 @@ src/
 │     ├─ MountService      🦁 탈것 사기·팔기·타기·내리기
 │     ├─ DayNightService   🌞 낮 / 🌙 밤 (밤엔 침입 수익 1.5배)
 │     ├─ GiftService       🎁 집 앞 무료 뽑기 기계 (하루 1번)
+│     ├─ IncomeService     🏠 집에 놓은 가구가 버는 코인
+│     ├─ FriendService     👥 같은 서버 친구 보너스
+│     ├─ EventService      🎉 이벤트 시작·끝, 🛸 UFO
+│     ├─ CrownEvent        👑 왕관 뺏기
 │     ├─ MonetizationService 게임패스 확인, 개발자 상품 결제 지급
 │     ├─ FurnitureService  가구 들기/내려놓기/부딪히면 떨어뜨리기
 │     ├─ MarketService     마을 가운데 🍣 회전 가구 마트 (컨베이어 벨트), 구매 확인
@@ -60,6 +65,9 @@ src/
    ├─ Purchase             구매 창 띄우기 (상점·집 앞 간판 공용)
    ├─ OfferSign            🪧 내 집 앞 상품 간판 (나한테만 보임)
    ├─ UI/Attendance.luau   📅 10일 출석 달력
+   ├─ UI/Invite.luau       👥 친구 초대 버튼
+   ├─ UI/EventPanel.luau   🎉 미니맵 아래 이벤트 안내
+   ├─ IncomeLabels         가구 위 "+12/s" 표시
    ├─ UI/Gift.luau         🎁 뽑기 연출, 서버 전체 알림
    ├─ UI/Minimap.luau      오른쪽 위 마을 지도
    ├─ UI/TintPicker.luau   🎨 가구 색 고르기 창
@@ -88,6 +96,10 @@ src/
 - 속도·조사 확률·외출 간격은 `Config.luau` 의 `NEIGHBOR_…` 값으로 조절
 - Studio 에서만: 집주인에게 가는 알림이 "👀 [집주인 화면]" 으로 보이고, CCTV 표시도 나에게 대신 보임
 - 경비견을 시험하려면 `Config.NEIGHBOR_DOG = true`
+
+### 토요일 이벤트 미리 해보기
+`src/shared/Config.luau` 의 `Config.EVENT_TEST` 를 `"crown"`(왕관 뺏기) `"golden"`(골든 러시) `"ufo"`(UFO 습격) `"blackout"`(대정전) 으로 바꾸고 플레이 (Studio 에서만 적용. 끝나면 `""` 로)
+- 왕관 뺏기는 **플레이어 2명**으로 테스트해야 뺏는 것을 볼 수 있음. UFO 는 시작하고 20초 뒤에 처음 나옴
 
 ### 다른 나라 화면 보기
 `src/shared/Config.luau` 의 `Config.TEST_LANGUAGE` 를 `"en"`(영어) `"ja"`(일본어) `"es"`(스페인어) `"pt"`(포르투갈어) `"id"`(인도네시아어) 로 바꾸고 플레이 (Studio 에서만 적용. 끝나면 `""` 로)
@@ -148,5 +160,6 @@ src/
 - [x] 집 20단계 (3층·성·궁전), 방 나누기, 집 확장만으로 10단계 ≈ 100레벨 / 20단계 ≈ 300레벨
 - [x] 🎄 계절 배경: 실제 날짜에 맞춰 봄·여름·가을·겨울·크리스마스
 - [x] 📅 10일 출석 달력, 🎁 집 앞 무료 뽑기, 🪧 상품 간판, 요일별 보너스
+- [x] 🏠 가구 수익, 🌟 골든·🌈 레인보우 가구, 🎉 토요일 이벤트 4종, 👥 친구 보너스·초대 버튼
 - [ ] 레벨별 서버 매칭
 - [ ] M7: 사운드, 이펙트, 튜토리얼, 밸런스

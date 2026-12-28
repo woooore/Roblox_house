@@ -344,6 +344,14 @@ function Hud.start()
 		if party > 0 then
 			table.insert(parts, string.format("🎉파티 수익x2 %d:%02d", party // 60, party % 60))
 		end
+		local homeIncome = player:GetAttribute("HomeIncome") or 0
+		if homeIncome > 0 then
+			table.insert(parts, string.format(if player:GetAttribute("HomeIncomeFull") then "🏠집 +%s/s (최대 · 레벨 업!)" else "🏠집 +%s/s", Util.formatNumber(homeIncome)))
+		end
+		local friendPercent = player:GetAttribute("FriendPercent") or 0
+		if friendPercent > 0 then
+			table.insert(parts, string.format("👥친구 +%d%%", friendPercent))
+		end
 		if Monetization.hasPass(player, "VIP") then
 			table.insert(parts, "👑VIP")
 		end

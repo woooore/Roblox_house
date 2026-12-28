@@ -11,6 +11,8 @@
 
 local Workspace = game:GetService("Workspace")
 
+local Config = require(script.Parent.Config)
+local Events = require(script.Parent.Events)
 local Rewards = require(script.Parent.Rewards)
 
 export type Pass = {
@@ -329,8 +331,17 @@ function Monetization.partyRemaining(): number
 	return math.max(0, untilTime - Workspace:GetServerTimeNow())
 end
 
+-- 👥 같은 서버의 친구 보너스 (FriendService)
+function Monetization.friendMultiplier(player: Player): number
+	return 1 + (player:GetAttribute("FriendPercent") or 0) / 100
+end
+
+-- 침입 수익 배수
 function Monetization.incomeMultiplier(player: Player): number
-	local multiplier = 1
+	local multiplier = Monetization.friendMultiplier(player)
+	if Events.isActive("blackout", Workspace:GetServerTimeNow()) then
+		multiplier *= Config.BLACKOUT_INCOME_MULT
+	end
 	if Monetization.hasPass(player, "IncomeX2") then
 		multiplier *= 2
 	end

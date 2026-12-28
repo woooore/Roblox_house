@@ -200,4 +200,13 @@ return {
 	{ "공룡", "Dinosaur", "恐竜", "Dinosaurio", "Dinossauro", "Dinosaurus" },
 	{ "드래곤", "Dragon", "ドラゴン", "Dragón", "Dragão", "Naga" },
 	{ "불사조", "Phoenix", "フェニックス", "Fénix", "Fênix", "Phoenix" },
+
+	-- 특별 가구 · 이벤트 한정 가구
+	{ "🌟 골든 %s", "🌟 Golden {1}", "🌟 ゴールデン{1}", "🌟 {1} dorado", "🌟 {1} dourado", "🌟 {1} Emas" },
+	{ "🌈 레인보우 %s", "🌈 Rainbow {1}", "🌈 レインボー{1}", "🌈 {1} arcoíris", "🌈 {1} arco-íris", "🌈 {1} Pelangi" },
+	{ "챔피언 왕관", "Champion Crown", "チャンピオンの王冠", "Corona de campeón", "Coroa de campeão", "Mahkota Juara" },
+	{ "외계인 동상", "Alien Statue", "エイリアンの像", "Estatua alienígena", "Estátua alienígena", "Patung Alien" },
+	{ "외계 수정탑", "Alien Crystal Tower", "エイリアンの水晶塔", "Torre de cristal alienígena", "Torre de cristal alienígena", "Menara Kristal Alien" },
+	{ "우주 침대", "Space Bed", "宇宙ベッド", "Cama espacial", "Cama espacial", "Kasur Luar Angkasa" },
+	{ "달빛 조명", "Moonlight Lamp", "月光ランプ", "Lámpara lunar", "Luminária lunar", "Lampu Cahaya Bulan" },
 }

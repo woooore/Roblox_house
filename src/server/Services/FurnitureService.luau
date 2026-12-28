@@ -97,7 +97,8 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?, heavy:
 		local level = player:GetAttribute("Level") or 1
 		local potion = if player:GetAttribute("SpeedPotion") then Config.SPEED_POTION_MULT else 1 -- ⚡ 스피드 물약
 		local mount = player:GetAttribute("MountSpeed") or 1 -- 🦁 탈것
-		humanoid.WalkSpeed = Config.levelWalkSpeed(level) * factor * potion * mount -- 레벨이 높을수록 빠름
+		local crown = player:GetAttribute("CrownSpeed") or 1 -- 👑 왕관 뺏기 이벤트
+		humanoid.WalkSpeed = Config.levelWalkSpeed(level) * factor * potion * mount * crown -- 레벨이 높을수록 빠름
 		humanoid.JumpPower = Config.BASE_JUMP_POWER * factor
 		humanoid.JumpHeight = Config.BASE_JUMP_HEIGHT * factor
 	end
@@ -136,6 +137,7 @@ local function syncPlot(plot: PlotService.Plot?)
 				z = math.floor(localCf.Z * 10 + 0.5) / 10,
 				r = math.floor(math.deg(yaw) + 0.5),
 				c = item.tint,
+				v = item.def.variant,
 			})
 		end
 	end
@@ -506,6 +508,7 @@ local function createItem(def: FurnitureCatalog.ItemDef, tint: string?): Item
 	local model = FurnitureBuilder.build(def, tint)
 	local uid = HttpService:GenerateGUID(false)
 	model:SetAttribute("Uid", uid)
+	model:SetAttribute("Income", FurnitureCatalog.incomeOf(def))
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = string.format("%s (무게 %d)", def.name, def.weight)
@@ -651,14 +654,14 @@ function FurnitureService.giveNew(player: Player, def: FurnitureCatalog.ItemDef)
 	return true
 end
 
--- 저장 형식({ id, x, y, z, r, c })의 자리 → 집터 기준 CFrame
+-- 저장 형식({ id, x, y, z, r, c, v })의 자리 → 집터 기준 CFrame
 local function entryCFrame(def: FurnitureCatalog.ItemDef, entry: { [string]: any }): CFrame
 	return localPlotCFrame(def, entry.x or 0, entry.z or 0, math.rad(entry.r or 0), entry.y)
 end
 
 -- 가구를 새로 만들어서 그 자리에 놓음. 없어진 가구 id 면 nil
 function FurnitureService.spawnPlaced(owner: Player, plot: PlotService.Plot, entry: { [string]: any }): Item?
-	local def = FurnitureCatalog.get(entry.id)
+	local def = FurnitureCatalog.get(entry.id, entry.v)
 	if not def then
 		return nil
 	end
@@ -666,6 +669,22 @@ function FurnitureService.spawnPlaced(owner: Player, plot: PlotService.Plot, ent
 	setOwner(item, owner)
 	placeInPlot(item, plot, entryCFrame(def, entry))
 	return item
+end
+
+-- 주인 없는 새 가구를 길에 떨어뜨림. 먼저 주워서 집에 놓는 사람이 주인 (🛸 UFO 이벤트)
+function FurnitureService.spawnDropped(def: FurnitureCatalog.ItemDef, position: Vector3)
+	placeOnGround(createItem(def), CFrame.new(position.X, FurnitureBuilder.groundOffset(def), position.Z), nil)
+end
+
+-- 집터마다 놓인 가구가 초당 버는 코인의 합 (IncomeService)
+function FurnitureService.incomeByPlot(): { [PlotService.Plot]: number }
+	local result = {}
+	for _, item in pairs(items) do
+		if item.state == "placed" and item.plot then
+			result[item.plot] = (result[item.plot] or 0) + FurnitureCatalog.incomeOf(item.def)
+		end
+	end
+	return result
 end
 
 -- 저장된 가구를 집터에 다시 배치 (접속 시)
@@ -837,7 +856,7 @@ function FurnitureService.init(notifyFn: (player: Player, message: string, kind:
 
 	-- 레벨이 오르거나 다시 태어나면 이동속도 갱신
 	local function watchPlayer(player: Player)
-		for _, attribute in ipairs({ "Level", "SpeedPotion", "MountSpeed" }) do
+		for _, attribute in ipairs({ "Level", "SpeedPotion", "MountSpeed", "CrownSpeed" }) do
 			player:GetAttributeChangedSignal(attribute):Connect(function()
 				FurnitureService.refreshSpeed(player)
 			end)

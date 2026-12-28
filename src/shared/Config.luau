@@ -65,8 +65,21 @@ Config.NEIGHBOR_RESTOCK = 300 -- 훔쳐 간 가구가 다시 생기는 시간 (�
 Config.NEIGHBOR_RESTOCK_PER_COIN = 0.01 -- 가격 1코인당 추가 시간 → 피아노(6만)는 10분 더
 Config.NEIGHBOR_DOG = false -- true 면 이웃집에 🐕 경비견도 있음 (경비견을 혼자 시험해 볼 때)
 
--- 현질 테스트
--- true로 바꾸면 Studio에서만 모든 게임패스를 가진 것처럼 테스트 가능 (실제 서버에선 무시됨)
+-- 🏠 집에 놓은 가구가 버는 코인
+Config.HOME_INCOME_SHARE = 0.25 -- 상한 = 침입 수익의 25%. 1 보다 훨씬 작아야 사람들이 남의 집에 감
+
+-- 👥 같은 서버의 친구 1명당 코인 보너스 (%)
+Config.FRIEND_PERCENT = 10
+Config.FRIEND_MAX = 3
+
+-- 🎉 토요일 이벤트 (일정은 Events.luau)
+Config.CROWN_PER_LEVEL = 50 -- 👑 왕관을 쓰고 있을 때 초당 코인 = 레벨 × 이 값
+Config.CROWN_SPEED = 0.88 -- 👑 왕관을 쓰면 이만큼 느려짐 (쫓는 사람이 따라잡을 수 있게)
+Config.BLACKOUT_INCOME_MULT = 1.5 -- 🌙 대정전 때 침입 수익 (밤 1.5배와 곱해짐)
+-- 이벤트 미리 해보기 (Studio 에서만 적용. "" 이면 실제 일정대로)
+-- "crown" 왕관 뺏기 | "golden" 골든 러시 | "ufo" UFO 습격 | "blackout" 대정전
+Config.EVENT_TEST = ""
+
 -- 📅 출석 선물·🎁 무료 뽑기 숫자는 Rewards.luau
 
 -- 낮/밤: 하루(24시간)가 몇 분에 지나가는지. 밤(19시~6시)엔 침입 수익 보너스
@@ -79,6 +92,7 @@ Config.EGG_REWARD = 5000 -- 🦆 이스터에그 보상 코인 (계정당 한 �
 Config.POTION_SECONDS = 60
 Config.SPEED_POTION_MULT = 1.5
 
+-- 현질 테스트: true로 바꾸면 Studio에서만 모든 게임패스를 가진 것처럼 테스트 가능 (실제 서버에선 무시됨)
 Config.STUDIO_GRANT_ALL_PASSES = false
 -- 다른 나라 화면 미리 보기 (Studio 에서만. "" 이면 내 로블록스 언어대로)
 -- "en" 영어 | "ja" 일본어 | "es" 스페인어 | "pt" 포르투갈어 | "id" 인도네시아어 | "ko" 한국어
@@ -99,6 +113,11 @@ Config.AUTOSAVE_INTERVAL = 120 -- 초
 
 function Config.incomePerSecond(level: number): number
 	return level * Config.INCOME_PER_LEVEL
+end
+
+-- 🏠 집 가구 수익의 상한 (초당). 같은 레벨 침입 수익보다 항상 적음
+function Config.homeIncomeCap(level: number): number
+	return Config.incomePerSecond(level) * Config.HOME_INCOME_SHARE
 end
 
 -- 훔친 가구 무게에 따른 이동속도 배율 (0.25 ~ 1)

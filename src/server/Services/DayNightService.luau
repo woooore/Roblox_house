@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Events = require(ReplicatedStorage.Shared.Events)
 
 local DayNightService = {}
 
@@ -39,13 +40,15 @@ function DayNightService.init()
 	Lighting.Brightness = 2
 
 	local hoursPerSecond = 24 / (Config.DAY_LENGTH_MINUTES * 60)
-	local wasNight: boolean? = nil
+	local lightsOn: boolean? = nil
 	RunService.Heartbeat:Connect(function(dt)
-		Lighting.ClockTime = (Lighting.ClockTime + dt * hoursPerSecond) % 24
-		local night = Config.isNight(Lighting.ClockTime)
-		if night ~= wasNight then
-			wasNight = night
-			setStreetLights(night)
+		-- 🌙 대정전 이벤트: 한밤중에 멈추고 가로등도 꺼짐
+		local blackout = Events.isActive("blackout", Workspace:GetServerTimeNow())
+		Lighting.ClockTime = if blackout then 0 else (Lighting.ClockTime + dt * hoursPerSecond) % 24
+		local lights = Config.isNight(Lighting.ClockTime) and not blackout
+		if lights ~= lightsOn then
+			lightsOn = lights
+			setStreetLights(lights)
 		end
 	end)
 end

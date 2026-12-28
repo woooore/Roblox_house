@@ -2,7 +2,7 @@
 	CrownEvent: 👑 왕관 뺏기 (EventService 가 시작·끝냄).
 
 	- 길 한가운데 왕관이 하나 놓임. 가까이 가면 머리에 씀
-	- 쓰고 있는 동안 초당 레벨 × Config.CROWN_PER_LEVEL 코인. 대신 조금 느려짐
+	- 쓰고 있는 동안 초당 레벨 × Config.CROWN_PER_LEVEL 코인. 속도는 그대로
 	- 다른 사람이 몸으로 부딪히면 그 사람이 왕관을 가져감 (가져간 직후 3초는 안전)
 	- 쓰고 있는 동안은 집(내 집도 남의 집도)에 못 들어가고, 가구에 못 숨음
 	  · 집: 내 화면의 투명한 벽(src/client/CrownBarrier.luau) + 뚫고 들어가면 여기서 밖으로 되돌림
@@ -132,9 +132,6 @@ local function unweld(model: Model)
 end
 
 local function clearHolder()
-	if holder and holder.Parent then
-		holder:SetAttribute("CrownSpeed", nil)
-	end
 	holder = nil
 	Workspace:SetAttribute("CrownHolder", nil)
 	Workspace:SetAttribute("CrownHolderId", nil)
@@ -171,7 +168,6 @@ local function wear(player: Player)
 
 	holder = player
 	safeUntil = os.clock() + SAFE_SECONDS
-	player:SetAttribute("CrownSpeed", Config.CROWN_SPEED)
 	Workspace:SetAttribute("CrownHolder", player.DisplayName)
 	Workspace:SetAttribute("CrownHolderId", player.UserId)
 	notify(player, "👑 왕관을 썼어요! 부딪히면 뺏기니까 도망치세요!", "level")

@@ -85,7 +85,13 @@ local function getRoot(player: Player): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- heavy = false 면 무게 때문에 느려지지 않음 (내 가구를 들고 갈 때 — 마트에서 산 가구 등)
+-- 훔친 가구(주인이 따로 있는 가구)만 무게만큼 느려짐.
+-- 내 가구나 주인 없는 가구(🛸 UFO 가 떨어뜨린 것)는 그대로
+local function isHeavyFor(player: Player, item: Item): boolean
+	return item.ownerUserId ~= nil and item.ownerUserId ~= player.UserId
+end
+
+-- heavy = false 면 무게 때문에 느려지지 않음 (isHeavyFor)
 local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?, heavy: boolean?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -97,8 +103,7 @@ local function applySpeed(player: Player, def: FurnitureCatalog.ItemDef?, heavy:
 		local level = player:GetAttribute("Level") or 1
 		local potion = if player:GetAttribute("SpeedPotion") then Config.SPEED_POTION_MULT else 1 -- ⚡ 스피드 물약
 		local mount = player:GetAttribute("MountSpeed") or 1 -- 🦁 탈것
-		local crown = player:GetAttribute("CrownSpeed") or 1 -- 👑 왕관 뺏기 이벤트
-		humanoid.WalkSpeed = Config.levelWalkSpeed(level) * factor * potion * mount * crown -- 레벨이 높을수록 빠름
+		humanoid.WalkSpeed = Config.levelWalkSpeed(level) * factor * potion * mount -- 레벨이 높을수록 빠름
 		humanoid.JumpPower = Config.BASE_JUMP_POWER * factor
 		humanoid.JumpHeight = Config.BASE_JUMP_HEIGHT * factor
 	end
@@ -270,7 +275,7 @@ local function startCarry(player: Player, item: Item): boolean
 
 	carrying[player] = item
 	bumpImmuneUntil[player] = os.clock() + Config.BUMP_IMMUNITY
-	applySpeed(player, item.def, item.ownerUserId ~= player.UserId)
+	applySpeed(player, item.def, isHeavyFor(player, item))
 
 	-- 죽거나 캐릭터가 사라지면 떨어뜨림
 	local humanoid = (player.Character :: Model):FindFirstChildOfClass("Humanoid")
@@ -616,7 +621,7 @@ end
 -- 레벨·물약·탈것이 바뀌었을 때 이동속도 다시 계산 (들고 있는 가구 무게 포함)
 function FurnitureService.refreshSpeed(player: Player)
 	local item = carrying[player]
-	applySpeed(player, if item then item.def else nil, item ~= nil and item.ownerUserId ~= player.UserId)
+	applySpeed(player, if item then item.def else nil, item ~= nil and isHeavyFor(player, item))
 end
 
 -- 가구가 새로 만들어질 때마다 호출됨
@@ -856,7 +861,7 @@ function FurnitureService.init(notifyFn: (player: Player, message: string, kind:
 
 	-- 레벨이 오르거나 다시 태어나면 이동속도 갱신
 	local function watchPlayer(player: Player)
-		for _, attribute in ipairs({ "Level", "SpeedPotion", "MountSpeed", "CrownSpeed" }) do
+		for _, attribute in ipairs({ "Level", "SpeedPotion", "MountSpeed" }) do
 			player:GetAttributeChangedSignal(attribute):Connect(function()
 				FurnitureService.refreshSpeed(player)
 			end)

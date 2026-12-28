@@ -7,11 +7,13 @@
 	  · 누가 우리 가구를 들면 → 가까운 한 명이 하던 일을 멈추고 어디까지든 쫓아감 (안 보여도 앎)
 	  · 도둑이 자기 집터에 도착하거나 가구를 되찾으면 → 뛰어서 돌아와 하던 일을 계속함
 	  · 그동안 다른 한 명은 숨을 곳을 뒤짐. 도둑이 두 명이면 한 명씩 맡음
+	- 도둑이 들면(마당 가구에 숨은 것도 포함) 한 명은 마당의 숨을 곳부터 전부, 다른 한 명은 집 안을 뒤짐 (pickSpot)
+	  · 이번에 이미 확인한 곳은 건너뛰고, 다 봤으면 본 지 오래된 곳부터 다시 봄
 	- 훔치기 버튼을 누르기 시작하면 근처 이웃이 듣고 달려옴. 알림벨이 울려도 한 명이 확인하러 옴
 	- 빈손 도둑은 눈에 보일 때만 쫓고, 놓치면 근처 숨을 곳을 세 군데까지 조사함
 	- 몸에 닿으면 잡힘 (판정은 IntrusionService 가 진짜 집주인과 똑같이 함)
 	- 도둑보다 살짝 느려서 빈손이면 도망칠 수 있고, 무거운 가구를 들면 잡힘 (Config.NEIGHBOR_CHASE_RATE)
-	- 훔쳐 간 가구는 시간이 지나면 다시 채워짐 (비쌀수록 오래 걸림)
+	- 훔쳐 간 가구는 시간이 지나면 다시 채워짐 (Config.NEIGHBOR_RESTOCK)
 	- 집터가 모자라면(12명이 다 차면) 이사를 가고, 자리가 나면 돌아옴
 	- 가짜 집주인은 진짜 Player 가 아니라 Player 처럼 생긴 표 (저장 안 됨)
 	- 끄기: Config.NEIGHBOR = false
@@ -43,6 +45,7 @@ local SIGHT = 45 -- 이 거리 안에서 앞에 보이면 알아챔
 local HEAR = 9 -- 이 거리 안이면 등 뒤에 있어도 알아챔
 local STEAL_HEAR = 40 -- 이 거리 안(같은 층)에서 훔치기 시작하면 소리를 듣고 옴
 local WALK_SPEED = 11
+local SEARCH_SPEED = 19 -- 도둑이 들어서 숨을 곳을 뒤질 때
 local HURRY_SPEED = 21 -- 확인하러 갈 때, 쫓다가 집으로 돌아올 때
 
 -- { 가구 id, 층, x, z, 회전(도) } — 집 건물 가운데 기준 (앞 = -z)
@@ -127,6 +130,7 @@ type Slot = {
 	entry: { [string]: any },
 	item: FurnitureService.Item,
 	missingAt: number?,
+	checkedAt: number, -- 숨은 사람이 있는지 마지막으로 확인하러 간 시각
 }
 
 -- 쫓는 것보다 덜 급한 할 일: 확인하러 가기(goal) / 가구 조사하기(item)
@@ -164,6 +168,9 @@ local guards: { Guard } = {}
 local slots: { Slot } = {}
 local ghosts: { [FurnitureService.Item]: boolean } = {} -- 자리를 새 가구로 채운 뒤에 되찾은 옛 가구 (돌아오면 치움)
 local alertAt: number? = nil -- 이 시각에 알림벨을 확인하러 감
+local sweepAt = 0 -- 이 시각 뒤에 확인한 숨을 곳은 "이번에 이미 본 곳" (새 도둑이 들 때마다 바뀜)
+local yardGuard: Guard? = nil -- 이번에 마당을 맡은 이웃
+local knownThieves: { [Player]: boolean } = {}
 local warnedAt: { [Player]: number } = {}
 local notify: (player: Player, message: string, kind: string?) -> () = function() end
 
@@ -645,6 +652,65 @@ local function hideSpots(home: PlotService.Plot, near: Vector3?): { FurnitureSer
 	return result
 end
 
+-- 새 도둑이 들었으면 숨을 곳을 처음부터 다시 뒤짐. 마당은 지금 가까운 이웃이 맡음
+local function noticeThieves(home: PlotService.Plot)
+	local current: { [Player]: boolean } = {}
+	local isNew = false
+	for _, thief in ipairs(IntrusionService.getIntruders(home)) do
+		if thief:GetAttribute("Invisible") ~= true then
+			current[thief] = true
+			isNew = isNew or not knownThieves[thief]
+		end
+	end
+	knownThieves = current
+	if isNew then
+		sweepAt = os.clock()
+		yardGuard = nearestGuard(PlotService.getSpawnCFrame(home).Position, function(candidate)
+			return candidate.target == nil
+		end)
+		-- 한가롭게 돌아다니던 중이면 멈추고 곧 뒤지기 시작 (산책 나간 이웃은 think 에서 돌아옴)
+		for _, guard in ipairs(guards) do
+			if guard.body and not guard.target and not guard.away and not guard.current and #guard.errands == 0 then
+				interrupt(guard, {})
+				guard.pauseUntil = os.clock() + randomBetween(0.5, 1.5)
+			end
+		end
+	end
+end
+
+-- 도둑이 들었을 때 다음에 조사할 가구.
+-- 마당 담당은 마당부터, 다른 이웃은 집 안부터. 이번에 안 본 곳이 없으면 본 지 가장 오래된 곳
+local function pickSpot(guard: Guard, me: Body, home: PlotService.Plot): (Slot?, boolean)
+	if not yardGuard or yardGuard.target or not yardGuard.body then
+		yardGuard = guard -- 맡은 이웃이 도둑을 쫓으러 갔음 → 내가 이어서 봄
+	end
+	local best: Slot? = nil
+	local bestScore = math.huge
+	local bestInYard = false
+	for _, slot in ipairs(slots) do
+		local item = slot.item
+		if item.def.hideSpot and item.state == "placed" and item.plot == home then
+			local position = item.model:GetPivot().Position
+			local inYard = not HouseStages.isInside(STAGE, home.cframe, position)
+			local score
+			if slot.checkedAt < sweepAt then
+				local offset = position - me.root.Position
+				-- 가까운 곳부터. 다른 층은 멀게 치고, 순서가 뻔하지 않게 조금 섞음
+				score = offset.Magnitude + math.abs(offset.Y) * 3 + randomBetween(0, 12)
+				if inYard ~= (guard == yardGuard) then
+					score += 1000 -- 내가 맡은 쪽이 먼저
+				end
+			else
+				score = 1e6 + slot.checkedAt
+			end
+			if score < bestScore then
+				best, bestScore, bestInYard = slot, score, inYard
+			end
+		end
+	end
+	return best, bestInYard and bestScore < 1000
+end
+
 -- 가구의 네 방향 중 걸어갈 수 있는 옆자리로 길을 잡음
 local function planToItem(guard: Guard, me: Body, item: FurnitureService.Item): boolean
 	local cf = item.model:GetPivot()
@@ -835,9 +901,15 @@ local function startNext(guard: Guard, me: Body, home: PlotService.Plot): boolea
 		return true
 	end
 
-	me.humanoid.WalkSpeed = if emergency then HURRY_SPEED * 0.75 else WALK_SPEED
-	-- 집을 돌아다니다가 가끔 가구를 하나 조사해 봄 (도둑이 있을 때는 자주)
-	if math.random() < (if emergency then Config.NEIGHBOR_ALERT_SEARCH_CHANCE else Config.NEIGHBOR_SEARCH_CHANCE) then
+	me.humanoid.WalkSpeed = if emergency then SEARCH_SPEED else WALK_SPEED
+	if emergency then
+		local slot, yardDuty = pickSpot(guard, me, home)
+		if slot and (yardDuty or math.random() < Config.NEIGHBOR_ALERT_SEARCH_CHANCE) then
+			slot.checkedAt = now -- 갈 수 없는 곳이어도 여기서 막히지 않게 미리 적어 둠
+			guard.current = { item = slot.item }
+			return planToItem(guard, me, slot.item)
+		end
+	elseif math.random() < Config.NEIGHBOR_SEARCH_CHANCE then -- 평소에도 가끔 하나씩 조사해 봄
 		local spots = hideSpots(home, nil)
 		if spots[1] then
 			guard.current = { item = spots[1] }
@@ -866,6 +938,7 @@ end
 local function think(guard: Guard, me: Body, home: PlotService.Plot)
 	local now = os.clock()
 	recover(guard, me, home)
+	noticeThieves(home)
 	dispatch()
 
 	-- 빈손 도둑이 눈에 띔 (다른 이웃이 이미 쫓고 있으면 맡기고 하던 일을 함)
@@ -884,7 +957,7 @@ local function think(guard: Guard, me: Body, home: PlotService.Plot)
 		if #IntrusionService.getIntruders(home) > 0 then
 			local goal = hallPoint(home)
 			local free = nearestGuard(goal, function(candidate)
-				return candidate.target == nil and #candidate.errands == 0
+				return candidate ~= yardGuard and candidate.target == nil and #candidate.errands == 0
 			end)
 			if free then
 				interrupt(free, { { goal = goal } })
@@ -977,8 +1050,7 @@ local function maintain(home: PlotService.Plot)
 		else
 			local missingAt = slot.missingAt or now
 			slot.missingAt = missingAt
-			local wait = Config.NEIGHBOR_RESTOCK + item.def.price * Config.NEIGHBOR_RESTOCK_PER_COIN
-			if now - missingAt >= wait and isVacant(home, slot) then
+			if now - missingAt >= Config.NEIGHBOR_RESTOCK and isVacant(home, slot) then
 				if exists then
 					ghosts[item] = true
 				end
@@ -1036,7 +1108,7 @@ local function moveIn()
 	for _, entry in ipairs(entries) do
 		local item = FurnitureCatalog.get(entry.id) and FurnitureService.spawnPlaced(owner, home, entry)
 		if item then
-			table.insert(slots, { entry = entry, item = item, missingAt = nil })
+			table.insert(slots, { entry = entry, item = item, missingAt = nil, checkedAt = 0 })
 		end
 	end
 	alertAt = nil
@@ -1054,6 +1126,8 @@ function NeighborService.moveOut(): boolean
 	plot = nil
 	slots = {}
 	ghosts = {}
+	knownThieves = {}
+	yardGuard = nil
 	for _, guard in ipairs(guards) do
 		removeBody(guard)
 		resetBrain(guard)

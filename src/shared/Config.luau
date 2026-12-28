@@ -57,12 +57,11 @@ Config.DOG_CATCH_DISTANCE = 3.5
 Config.NEIGHBOR = true
 Config.NEIGHBOR_CHASE_RATE = 0.96 -- 쫓아올 때 속도 = 그 도둑의 레벨 속도 × 이 값 (1 보다 작아야 빈손으로 도망칠 수 있음)
 Config.NEIGHBOR_SEARCH_CHANCE = 0.2 -- 집을 돌아다니다가 가구를 조사해 볼 확률
-Config.NEIGHBOR_ALERT_SEARCH_CHANCE = 0.75 -- 도둑이 들었을 때 가구를 조사할 확률
+Config.NEIGHBOR_ALERT_SEARCH_CHANCE = 0.75 -- 도둑이 들었을 때 집 안 가구를 조사할 확률 (마당은 한 명이 맨 먼저 전부 확인함)
 Config.NEIGHBOR_GUESS_CHANCE = 0.5 -- 이웃 눈앞에서 숨으면 어디 숨었는지 바로 눈치챌 확률
 Config.NEIGHBOR_HOME_MIN = 60 -- 집에 머무는 시간 (초). 이 시간이 지나면 마을로 산책을 나감
 Config.NEIGHBOR_HOME_MAX = 110
-Config.NEIGHBOR_RESTOCK = 300 -- 훔쳐 간 가구가 다시 생기는 시간 (초)
-Config.NEIGHBOR_RESTOCK_PER_COIN = 0.01 -- 가격 1코인당 추가 시간 → 피아노(6만)는 10분 더
+Config.NEIGHBOR_RESTOCK = 300 -- 훔쳐 간 가구가 다시 생기는 시간 (초). 가격과 상관없이 5분
 Config.NEIGHBOR_DOG = false -- true 면 이웃집에 🐕 경비견도 있음 (경비견을 혼자 시험해 볼 때)
 
 -- 🏠 집에 놓은 가구가 버는 코인
@@ -74,7 +73,6 @@ Config.FRIEND_MAX = 3
 
 -- 🎉 토요일 이벤트 (일정은 Events.luau)
 Config.CROWN_PER_LEVEL = 50 -- 👑 왕관을 쓰고 있을 때 초당 코인 = 레벨 × 이 값
-Config.CROWN_SPEED = 0.88 -- 👑 왕관을 쓰면 이만큼 느려짐 (쫓는 사람이 따라잡을 수 있게)
 Config.BLACKOUT_INCOME_MULT = 1.5 -- 🌙 대정전 때 침입 수익 (밤 1.5배와 곱해짐)
 -- 이벤트 미리 해보기 (Studio 에서만 적용. "" 이면 실제 일정대로)
 -- "crown" 왕관 뺏기 | "golden" 골든 러시 | "ufo" UFO 습격 | "blackout" 대정전 | "all" 2분마다 차례로

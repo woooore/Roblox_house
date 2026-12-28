@@ -221,7 +221,7 @@ Monetization.PRODUCTS = {
 		id = 3754280006,
 		name = "🛡️ 도난 방지 (30분)",
 		description = "30분 동안 아무도 내 집 가구를 못 훔쳐가요",
-		robux = 49,
+		robux = 99,
 		shieldMinutes = 30,
 	},
 	{

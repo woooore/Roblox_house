@@ -63,6 +63,7 @@ src/
    ├─ UI/ScreenFit.luau    📱 휴대폰 화면에 맞게 창·버튼 크기 줄이기
    ├─ UI/Shop.luau         🛒 상점 화면
    ├─ Purchase             구매 창 띄우기 (상점·집 앞 간판 공용)
+   ├─ FreeGlow             🌌 무료 뽑기 기계의 오로라 (오늘 안 뽑았으면 밝게)
    ├─ OfferSign            🪧 내 집 앞 상품 간판 (나한테만 보임)
    ├─ UI/Attendance.luau   📅 10일 출석 달력
    ├─ UI/Invite.luau       👥 친구 초대 버튼

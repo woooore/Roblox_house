@@ -97,6 +97,7 @@ local function syncAttributes(player: Player, data: PlayerData)
 	player:SetAttribute("Xp", data.Xp)
 	player:SetAttribute("XpBoostUntil", data.XpBoostUntil)
 	player:SetAttribute("ShieldUntil", data.ShieldUntil)
+	player:SetAttribute("LastGiftDay", data.LastGiftDay) -- 오로라 (FreeGlow)
 
 	-- 플레이어 목록(오른쪽 위 탭)에 레벨·코인 표시
 	local stats = player:FindFirstChild("leaderstats")

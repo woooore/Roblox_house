@@ -24,6 +24,7 @@ return {
 	{ "좋아요!", "Great!", "やった!", "¡Genial!", "Legal!", "Mantap!" },
 	{ "🎁 매일 무료 뽑기", "🎁 Free Daily Gift", "🎁 毎日無料ガチャ", "🎁 Regalo diario gratis", "🎁 Presente diário grátis", "🎁 Hadiah Harian Gratis" },
 	{ "집주인만 · 하루에 1번", "Owner only · Once a day", "家主だけ・1日1回", "Solo el dueño · 1 vez al día", "Só o dono · 1 vez por dia", "Khusus pemilik · 1x sehari" },
+	{ "🎁 무료 뽑기!", "🎁 FREE GIFT!", "🎁 無料ガチャ!", "🎁 ¡REGALO GRATIS!", "🎁 PRESENTE GRÁTIS!", "🎁 HADIAH GRATIS!" },
 	{ "무료 뽑기", "Open Free Gift", "無料ガチャ", "Abrir regalo gratis", "Abrir presente grátis", "Buka Hadiah Gratis" },
 	{ "🎁 하루에 1번", "🎁 Once a day", "🎁 1日1回", "🎁 1 vez al día", "🎁 1 vez por dia", "🎁 1x sehari" },
 	{ "오늘은 이미 뽑았어요! %d시간 %d분 뒤에 또 뽑을 수 있어요", "Already opened today! Come back in {1}h {2}m", "今日はもう引きました!{1}時間{2}分後にまた引けます", "¡Ya lo abriste hoy! Vuelve en {1} h {2} min", "Você já abriu hoje! Volte em {1}h {2}min", "Hari ini sudah dibuka! Kembali lagi dalam {1} jam {2} menit" },

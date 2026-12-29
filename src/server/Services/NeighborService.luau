@@ -12,6 +12,8 @@
 	- 훔치기 버튼을 누르기 시작하면 근처 이웃이 듣고 달려옴. 알림벨이 울려도 한 명이 확인하러 옴
 	- 빈손 도둑은 눈에 보일 때만 쫓고, 놓치면 근처 숨을 곳을 세 군데까지 조사함
 	- 몸에 닿으면 잡힘 (판정은 IntrusionService 가 진짜 집주인과 똑같이 함)
+	- 벽에 안 막히게: 몸 너비만큼 비어 있을 때만 곧장 뛰고, 아니면 길을 찾아 문으로 돌아감.
+	  걸리면 빈 쪽으로 비켜선 뒤 길을 다시 찾고, 갈 수 없는 자리면 벽을 밀지 않고 가장 가까운 곳에서 기다림
 	- 도둑보다 살짝 느려서 빈손이면 도망칠 수 있고, 무거운 가구를 들면 잡힘 (Config.NEIGHBOR_CHASE_RATE)
 	- 훔쳐 간 가구는 시간이 지나면 다시 채워짐 (Config.NEIGHBOR_RESTOCK)
 	- 집터가 모자라면(12명이 다 차면) 이사를 가고, 자리가 나면 돌아옴
@@ -46,6 +48,9 @@ local HEAR = 9 -- 이 거리 안이면 등 뒤에 있어도 알아챔
 local STEAL_HEAR = 40 -- 이 거리 안(같은 층)에서 훔치기 시작하면 소리를 듣고 옴
 local WALK_SPEED = 11
 local SEARCH_SPEED = 19 -- 도둑이 들어서 숨을 곳을 뒤질 때
+local BODY_HALF = 1.3 -- 몸 너비의 절반 (팔 빼고) + 조금 여유
+local ROOT_HEIGHT = 3 -- 바닥에서 몸 가운데까지
+local STUCK_SECONDS = 0.8 -- 이만큼 제자리면 끼인 것
 local HURRY_SPEED = 21 -- 확인하러 갈 때, 쫓다가 집으로 돌아올 때
 
 -- { 가구 id, 층, x, z, 회전(도) } — 집 건물 가운데 기준 (앞 = -z)
@@ -147,12 +152,18 @@ type Guard = {
 	progressPos: Vector3,
 	progressAt: number,
 	stuckCount: number,
+	stuckAt: number, -- 마지막으로 끼인 시각
+	escapeTo: Vector3, -- 끼었을 때 잠깐 비켜설 곳
+	escapeUntil: number,
+	pathUntil: number, -- 이때까지는 곧장 뛰지 않고 길로만 감 (방금 끼었음)
+	plannedGoal: Vector3, -- 쫓으면서 마지막으로 길을 찾았을 때 도둑이 있던 자리
 	failures: number, -- 길을 못 찾은 횟수 (연속)
 	-- 할 일
 	orders: number, -- 할 일이 새로 바뀔 때마다 1씩 커짐 (길을 계산하던 중이면 그 길은 버림)
 	target: Player?, -- 쫓는 중인 도둑 (한 도둑은 한 명만 맡음)
 	lastSeen: Vector3,
 	seenAt: number,
+	heading: Vector3, -- 마지막으로 봤을 때 도둑이 뛰어가던 방향과 속도
 	errands: { Errand }, -- 돌아다니기보다 먼저 할 일
 	current: Errand?,
 	walking: boolean,
@@ -389,11 +400,66 @@ end
 -- 길찾기
 ----------------------------------------------------------------
 
+-- 사람 몸을 뺀, 부딪히는 것만 보는 광선
+local function solidParams(): RaycastParams
+	local bodies: { Instance } = {}
+	for _, guard in ipairs(guards) do
+		if guard.body then
+			table.insert(bodies, guard.body.model)
+		end
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(bodies, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = bodies
+	params.RespectCanCollide = true
+	return params
+end
+
+-- 곧장 걸어갈 수 있는지. 몸 너비만큼 비어 있고 중간에 바닥이 끊기지 않아야 함
+-- narrow = true 면 가운데만 봄 (바로 앞에 있을 때)
+local function canWalkStraight(from: Vector3, to: Vector3, narrow: boolean?): boolean
+	local params = solidParams()
+	local offset = to - from
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	local side = if flat.Magnitude > 0.1 then flat.Unit:Cross(Vector3.yAxis) * BODY_HALF else Vector3.zero
+	for _, height in ipairs({ -1.6, 1 }) do -- 낮은 가구에도, 벽에도 안 걸리게
+		local start = from + Vector3.new(0, height, 0)
+		if Workspace:Raycast(start, offset, params) then
+			return false
+		end
+		if not narrow and side ~= Vector3.zero then
+			for _, shoulder in ipairs({ side, -side }) do
+				if Workspace:Raycast(start, shoulder, params) or Workspace:Raycast(start + shoulder, offset, params) then
+					return false
+				end
+			end
+		end
+	end
+	local steps = math.floor(flat.Magnitude / 5)
+	for i = 1, steps do
+		if not Workspace:Raycast(from + offset * (i / (steps + 1)), Vector3.new(0, -ROOT_HEIGHT - 3.5, 0), params) then
+			return false -- 계단 구멍 같은 낭떠러지
+		end
+	end
+	return true
+end
+
+-- 이 자리 바로 아래 바닥에 섰을 때의 몸 가운데 (공중에 있거나 탈것을 타도 길을 찾을 수 있게)
+local function standingAt(position: Vector3): Vector3
+	local hit = Workspace:Raycast(position, Vector3.new(0, -60, 0), solidParams())
+	return if hit then hit.Position + Vector3.new(0, ROOT_HEIGHT, 0) else position
+end
+
 -- 목적지까지 길을 계산 (계산하는 동안 잠깐 기다릴 수 있음).
 -- 못 가는 곳이거나, 기다리는 사이에 할 일이 바뀌었으면 false
-local function plan(guard: Guard, me: Body, goal: Vector3): boolean
+local function plan(guard: Guard, me: Body, goal: Vector3, radius: number?): boolean
 	local orders = guard.orders
-	local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 4 })
+	local path = PathfindingService:CreatePath({ AgentRadius = radius or 2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 4 })
 	local ok = pcall(function()
 		path:ComputeAsync(me.root.Position, goal)
 	end)
@@ -409,23 +475,44 @@ local function plan(guard: Guard, me: Body, goal: Vector3): boolean
 	return true
 end
 
--- 끼어 있으면 뛰어 보고, 계속 끼면 현관 앞으로 옮김. 끼었으면 true
-local function checkStuck(guard: Guard, me: Body): boolean
+-- 끼었는지 확인. 끼었으면 뛰면서 비어 있는 쪽으로 잠깐 비켜섬. 계속 끼면 현관 앞으로 옮김
+-- toward: 가려던 곳 (그쪽이 막힌 것이라 다른 방향을 고름)
+local function checkStuck(guard: Guard, me: Body, toward: Vector3): boolean
 	local now = os.clock()
-	if (me.root.Position - guard.progressPos).Magnitude > 1.5 then
-		guard.progressPos = me.root.Position
+	local position = me.root.Position
+	if (position - guard.progressPos).Magnitude > 1.5 then
+		guard.progressPos = position
 		guard.progressAt = now
+		if now - guard.stuckAt > 5 then
+			guard.stuckCount = 0 -- 잘 가고 있음
+		end
 		return false
 	end
-	if now - guard.progressAt < 1.5 then
+	if now - guard.progressAt < STUCK_SECONDS then
 		return false
 	end
 	guard.progressAt = now
+	guard.stuckAt = now
 	guard.stuckCount += 1
+	guard.pathUntil = now + 2
 	me.humanoid.Jump = true
-	if guard.stuckCount >= 5 and plot then
+	if guard.stuckCount >= 8 and plot then
 		guard.stuckCount = 0
 		me.model:PivotTo(PlotService.getSpawnCFrame(plot))
+		return true
+	end
+
+	local offset = Vector3.new(toward.X - position.X, 0, toward.Z - position.Z)
+	local forward = if offset.Magnitude > 0.1 then offset.Unit else me.root.CFrame.LookVector
+	local bestScore = -math.huge
+	for i = 0, 7 do
+		local direction = CFrame.Angles(0, i * math.pi / 4, 0):VectorToWorldSpace(forward)
+		local score = direction:Dot(forward) + math.random() * 0.8 -- 매번 같은 쪽으로만 비키지 않게
+		if i ~= 0 and score > bestScore and canWalkStraight(position, position + direction * 5, true) then
+			bestScore = score
+			guard.escapeTo = position + direction * 5
+			guard.escapeUntil = now + 0.45
+		end
 	end
 	return true
 end
@@ -436,21 +523,25 @@ local function follow(guard: Guard, me: Body): string
 	while true do
 		local waypoint = guard.route[guard.routeIndex]
 		if not waypoint then
-			guard.stuckCount = 0
 			return "arrived"
 		end
 		local offset = waypoint.Position - me.root.Position
-		if Vector3.new(offset.X, 0, offset.Z).Magnitude > reach or math.abs(offset.Y) > 5 then
+		local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+		local nextPoint = guard.route[guard.routeIndex + 1]
+		local passed = distance <= reach and math.abs(offset.Y) <= 5
+		if passed and distance > 1.5 and nextPoint then
+			-- 모퉁이를 미리 꺾으면 벽에 걸림 → 다음 점까지 몸이 지나갈 수 있을 때만
+			passed = canWalkStraight(me.root.Position, nextPoint.Position + Vector3.new(0, ROOT_HEIGHT, 0))
+		end
+		if not passed then
 			me.humanoid:MoveTo(waypoint.Position)
-			break
+			return if checkStuck(guard, me, waypoint.Position) then "stuck" else "moving"
 		end
 		guard.routeIndex += 1
-		local nextPoint = guard.route[guard.routeIndex]
 		if nextPoint and nextPoint.Action == Enum.PathWaypointAction.Jump then
 			me.humanoid.Jump = true
 		end
 	end
-	return if checkStuck(guard, me) then "stuck" else "moving"
 end
 
 ----------------------------------------------------------------
@@ -475,26 +566,6 @@ local function hasSight(home: PlotService.Plot, from: Vector3, to: Vector3): boo
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { house }
-	return Workspace:Raycast(from, to - from, params) == nil
-end
-
--- 곧장 걸어갈 수 있는지 (벽·가구 등 부딪히는 게 없는지)
-local function canWalkStraight(from: Vector3, to: Vector3): boolean
-	local bodies: { Instance } = {}
-	for _, guard in ipairs(guards) do
-		if guard.body then
-			table.insert(bodies, guard.body.model)
-		end
-	end
-	for _, player in ipairs(Players:GetPlayers()) do
-		if player.Character then
-			table.insert(bodies, player.Character)
-		end
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = bodies
-	params.RespectCanCollide = true
 	return Workspace:Raycast(from, to - from, params) == nil
 end
 
@@ -562,6 +633,12 @@ local function resetBrain(guard: Guard)
 	guard.progressPos = Vector3.zero
 	guard.progressAt = os.clock()
 	guard.stuckCount = 0
+	guard.stuckAt = 0
+	guard.escapeTo = Vector3.zero
+	guard.escapeUntil = 0
+	guard.pathUntil = 0
+	guard.plannedGoal = Vector3.zero
+	guard.heading = Vector3.zero
 	guard.failures = 0
 	guard.target = nil
 	guard.errands = {}
@@ -590,7 +667,10 @@ local function startChase(guard: Guard, thief: Player)
 	guard.target = thief
 	guard.lastSeen = (getRoot(thief) :: BasePart).Position
 	guard.seenAt = now
+	guard.heading = Vector3.zero
 	guard.plannedAt = 0
+	guard.pathUntil = 0
+	guard.progressPos = (guard.body :: Body).root.Position
 	guard.progressAt = now
 	alertAt = nil
 	if now - (warnedAt[thief] or -math.huge) > 8 then
@@ -741,7 +821,18 @@ local function startSearch(guard: Guard, home: PlotService.Plot, thief: Player)
 			end
 		end
 	end
-	local errands: { Errand } = { { goal = guard.lastSeen } }
+	-- 숨은 게 아니라 뛰어가다 사라졌으면, 뛰어가던 쪽으로 조금 더 가서 봄
+	local goal = standingAt(guard.lastSeen)
+	if not hidingIn and guard.heading.Magnitude > 4 then
+		for _, length in ipairs({ 14, 9, 5 }) do
+			local further = goal + guard.heading.Unit * length
+			if canWalkStraight(goal, further) then
+				goal = further
+				break
+			end
+		end
+	end
+	local errands: { Errand } = { { goal = goal } }
 	for i = 1, math.min(#spots, 3) do
 		table.insert(errands, { item = spots[i] })
 	end
@@ -759,6 +850,30 @@ local function endChase(guard: Guard, me: Body, home: PlotService.Plot)
 	guard.tripAt = math.max(guard.tripAt, os.clock() + 30)
 end
 
+-- 도둑이 있는 곳까지 길을 잡음. 도둑이 갈 곳 → 지금 자리 → (가구 위처럼 못 가는 자리면) 바로 옆 순서로 해 봄
+local function planToThief(guard: Guard, me: Body, stand: Vector3, heading: Vector3): boolean
+	local orders = guard.orders
+	local goals: { { any } } = {}
+	local ahead = stand + heading * 0.5
+	if heading.Magnitude > 4 and canWalkStraight(stand, ahead) then
+		table.insert(goals, { ahead })
+	end
+	table.insert(goals, { stand })
+	table.insert(goals, { stand, 1.2 }) -- 가구 사이처럼 좁은 틈
+	for _, side in ipairs({ Vector3.new(5, 0, 0), Vector3.new(-5, 0, 0), Vector3.new(0, 0, 5), Vector3.new(0, 0, -5) }) do
+		table.insert(goals, { standingAt(stand + side) })
+	end
+	for _, goal in ipairs(goals) do
+		if plan(guard, me, goal[1], goal[2]) then
+			return true
+		end
+		if guard.body ~= me or guard.orders ~= orders then
+			return false
+		end
+	end
+	return false
+end
+
 local function chase(guard: Guard, me: Body, home: PlotService.Plot, thief: Player)
 	local now = os.clock()
 	local orders = guard.orders
@@ -774,32 +889,47 @@ local function chase(guard: Guard, me: Body, home: PlotService.Plot, thief: Play
 	elseif carrying or canSee(me, home, thief, true) then
 		guard.seenAt = now -- 우리 가구를 들고 있으면 안 보여도 어디 있는지 앎
 		guard.lastSeen = root.Position
+		guard.heading = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	elseif now - guard.seenAt > 3 then
 		startSearch(guard, home, thief)
 		return
 	end
 
 	me.humanoid.WalkSpeed = Config.levelWalkSpeed(thief:GetAttribute("Level") or 1) * Config.NEIGHBOR_CHASE_RATE
-	local offset = root.Position - me.root.Position
-	if math.abs(offset.Y) < 4 and offset.Magnitude < 40 and canWalkStraight(me.root.Position, root.Position) then
-		-- 지금 자리가 아니라 도둑이 갈 자리로 앞질러 감
-		local lead = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * math.clamp(offset.Magnitude / 40, 0, 0.6)
+	local here = me.root.Position
+	local stand = standingAt(root.Position)
+	local offset = stand - here
+	local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	if now >= guard.pathUntil and math.abs(offset.Y) < 4 and distance < 40 and canWalkStraight(here, stand, distance < 6) then
+		-- 지금 자리가 아니라 도둑이 갈 자리로 앞질러 감 (그 사이에 벽이 없을 때만)
+		local ahead = stand + guard.heading * math.clamp(distance / 40, 0, 0.6)
 		guard.route = {}
-		me.humanoid:MoveTo(root.Position + lead)
-		checkStuck(guard, me)
+		guard.plannedAt = 0
+		me.humanoid:MoveTo(if canWalkStraight(here, ahead, distance < 6) then ahead else stand)
+		if root.Position.Y - here.Y > 2 and distance < 6 then
+			me.humanoid.Jump = true -- 도둑이 위로 뛰면 같이 뜀
+		end
+		if distance > 2.5 then
+			checkStuck(guard, me, stand)
+		end
 		return
 	end
-	if now - guard.plannedAt > 0.6 then
-		if not plan(guard, me, root.Position) then
+
+	-- 벽이 가로막음 → 문으로 돌아가는 길을 찾음. 도둑이 움직였거나 길이 끝났을 때만 다시 계산
+	local finished = guard.route[guard.routeIndex] == nil
+	local wait = if finished or (stand - guard.plannedGoal).Magnitude > 4 then 0.6 else 2.5
+	if now - guard.plannedAt > wait then
+		guard.plannedGoal = stand
+		if not planToThief(guard, me, stand, guard.heading) then
 			if guard.body ~= me or guard.orders ~= orders then
 				return
 			end
-			guard.route = {} -- 걸어서 못 가는 자리 (가구 위 등) → 일단 그쪽으로 다가감
+			guard.plannedAt = os.clock() -- 전에 찾은 길이 남아 있으면 그 길로 마저 감
 		end
 	end
-	if #guard.route == 0 then
-		me.humanoid:MoveTo(root.Position)
-		checkStuck(guard, me)
+	if guard.route[guard.routeIndex] == nil then
+		me.humanoid:MoveTo(me.root.Position) -- 갈 수 없는 자리 → 벽을 밀지 않고 여기서 지켜봄
+		guard.progressAt = os.clock()
 	elseif follow(guard, me) == "stuck" then
 		guard.plannedAt = 0
 	end
@@ -969,6 +1099,10 @@ local function think(guard: Guard, me: Body, home: PlotService.Plot)
 	if now < guard.pauseUntil then
 		return
 	end
+	if now < guard.escapeUntil then
+		me.humanoid:MoveTo(guard.escapeTo) -- 끼어서 비켜서는 중
+		return
+	end
 	if guard.target then
 		chase(guard, me, home, guard.target)
 		return
@@ -1000,6 +1134,10 @@ local function think(guard: Guard, me: Body, home: PlotService.Plot)
 	if result == "arrived" then
 		arrive(guard, me, home)
 	elseif result == "stuck" then
+		-- 하던 일을 잊지 않고 길만 다시 찾음 (여러 번 끼면 포기하고 다른 일)
+		if guard.current and guard.stuckCount < 4 then
+			table.insert(guard.errands, 1, guard.current)
+		end
 		guard.walking = false
 		guard.current = nil
 	end

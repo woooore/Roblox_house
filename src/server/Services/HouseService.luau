@@ -447,6 +447,8 @@ local function ownerDoor(parent: Instance, plot: PlotService.Plot, houseCf: CFra
 		Transparency = 0.8,
 		CastShadow = false,
 		CanQuery = false,
+		-- 컴퓨터 이웃은 서버에서 움직여서 자기 집 문에 막혔음 → 그 집은 서버에서 열어 둠 (플레이어를 막는 건 각자 화면)
+		CanCollide = typeof(plot.owner) == "Instance",
 	})
 	door:SetAttribute("OwnerUserId", if plot.owner then plot.owner.UserId else 0)
 	CollectionService:AddTag(door, "OwnerDoor")

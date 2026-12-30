@@ -163,8 +163,8 @@ local function tickPlayer(player: Player, dt: number)
 	-- 쿨다운 중인 집이면 대문 밖으로 밀어냄
 	if intrudingPlot then
 		local readyAt = state.cooldowns[intrudingPlot.index]
-		if readyAt and os.clock() < readyAt and not inBuilding then
-			intrudingPlot = nil -- 마당 가구에 숨은 건 밀어내진 않고, 쿨다운이 끝날 때까지 안 쌓이기만 함
+		if readyAt and os.clock() < readyAt and (hidden or not inBuilding) then
+			intrudingPlot = nil -- 가구에 숨은 건(숨은 채로 들려 온 것도) 밀어내진 않고, 쿨다운이 끝날 때까지 안 쌓이기만 함
 		elseif readyAt and os.clock() < readyAt then
 			player.Character:PivotTo(PlotService.getOutsideCFrame(intrudingPlot))
 			notify(player, string.format("%d초 뒤에 다시 들어갈 수 있어요", math.ceil(readyAt - os.clock())), "info")

@@ -3,8 +3,8 @@
 
 	프롬프트 Role (서버가 Attribute로 붙임):
 	- pickup : 길바닥 가구 → 누구나 / 집에 놓인 가구 → 그 집 주인만
-	- steal  : 남의 집에 놓인 가구, 아무도 안 숨어 있을 때, 내가 빈손일 때 (꾹 누르는 시간 = 무게)
-	- hide   : 남의 집에 놓인 숨을 수 있는 가구, 비어 있을 때, 내가 빈손이고 안 숨어 있을 때
+	- steal  : 남의 집에 놓인 가구, 내가 빈손일 때 (누가 숨어 있어도 됨) (꾹 누르는 시간 = 무게)
+	- hide   : 남의 집에 놓인 숨을 수 있는 가구, 자리가 남았을 때 (Config.MAX_HIDERS 명까지), 내가 빈손이고 안 숨어 있을 때
 	- search : 내 집에 놓인 숨을 수 있는 가구 → 집주인만
 	- upgrade: 집 앞 표지판의 집 확장 → 집주인만, 최대 단계가 아닐 때
 	- gift   : 집 앞 🎁 무료 뽑기 기계 → 집주인만
@@ -18,7 +18,10 @@
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local player = Players.LocalPlayer
 
@@ -64,13 +67,12 @@ local function isAllowed(prompt: ProximityPrompt): boolean
 			and ownerId ~= nil
 			and not isMine
 			and not carrying
-			and model:GetAttribute("Occupied") ~= true
 	elseif role == "hide" then
 		return state == "placed"
 			and ownerId ~= nil
 			and not isMine
 			and not carrying
-			and model:GetAttribute("Occupied") ~= true
+			and (model:GetAttribute("Occupied") or 0) < Config.MAX_HIDERS
 			and Workspace:GetAttribute("CrownHolderId") ~= player.UserId -- 👑 왕관을 쓰면 못 숨음
 	elseif role == "search" then
 		return state == "placed" and isMine

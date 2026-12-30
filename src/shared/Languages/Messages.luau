@@ -71,11 +71,15 @@ return {
 	{ "%s에 숨었어요 🤫 [F] 나오기", "You are hiding: {1} 🤫 [F] Come out", "{1}に隠れました🤫 [F] 出る", "Te escondiste: {1} 🤫 [F] Salir", "Você se escondeu: {1} 🤫 [F] Sair", "Kamu bersembunyi: {1} 🤫 [F] Keluar" },
 	{ "물건을 들고는 숨을 수 없어요", "You can't hide while carrying something", "物を持ったままでは隠れられません", "No puedes esconderte mientras llevas algo", "Você não pode se esconder carregando algo", "Tidak bisa sembunyi sambil membawa barang" },
 	{ "내 집에서는 숨을 필요가 없어요", "No need to hide in your own house", "自分の家では隠れる必要がありません", "No necesitas esconderte en tu propia casa", "Você não precisa se esconder na sua própria casa", "Tidak perlu sembunyi di rumah sendiri" },
-	{ "누가 이미 숨어 있어요!", "Someone is already hiding here!", "もう誰かが隠れています!", "¡Alguien ya está escondido aquí!", "Alguém já está escondido aqui!", "Sudah ada yang bersembunyi di sini!" },
+	{ "꽉 찼어요! 한 곳에 %d명까지만 숨을 수 있어요", "It's full! Only {1} people can hide in one spot", "満員です!1か所に隠れられるのは{1}人までです", "¡Está lleno! Solo caben {1} personas en cada escondite", "Está cheio! Só cabem {1} pessoas em cada esconderijo", "Sudah penuh! Satu tempat hanya muat {1} orang" },
+	{ "🤫 %s님도 여기에 숨었어요!", "🤫 {1} is hiding here too!", "🤫 {1}さんもここに隠れました!", "🤫 ¡{1} también se escondió aquí!", "🤫 {1} também se escondeu aqui!", "🤫 {1} juga bersembunyi di sini!" },
+	{ "🤫 %s님이 먼저 숨어 있었어요!", "🤫 {1} was already hiding here!", "🤫 {1}さんが先に隠れていました!", "🤫 ¡{1} ya estaba escondido aquí!", "🤫 {1} já estava escondido aqui!", "🤫 {1} sudah bersembunyi di sini duluan!" },
 	{ "%s님에게 들켰어요! 도망쳐요! 🏃", "{1} found you! Run! 🏃", "{1}さんに見つかった!逃げて!🏃", "¡{1} te encontró! ¡Corre! 🏃", "{1} encontrou você! Corra! 🏃", "{1} menemukanmu! Lari! 🏃" },
 	{ "%s에서 %s 발견! 몸으로 닿아서 잡으세요!", "Found {2}! ({1}) Touch them to catch them!", "{1}で{2}さんを発見!体で触れて捕まえよう!", "¡Encontraste a {2}! ({1}) ¡Tócalo para atraparlo!", "Você achou {2}! ({1}) Encoste para capturar!", "{2} ditemukan! ({1}) Sentuh untuk menangkap!" },
 	{ "%s에 아무도 없어요", "Nobody here: {1}", "{1}には誰もいません", "No hay nadie: {1}", "Ninguém aqui: {1}", "Tidak ada siapa-siapa: {1}" },
-	{ "누가 안에 숨어 있어서 못 훔쳐요", "You can't steal this, someone is hiding in it", "誰かが隠れているので盗めません", "No puedes robarlo, alguien está escondido ahí", "Não dá para roubar, alguém está escondido aí", "Tidak bisa dicuri, ada yang bersembunyi di dalamnya" },
+	{ "😱 %s님이 숨은 곳째 들고 가요! [F] 뛰어내리기", "😱 {1} is carrying off your hiding spot! [F] Jump out", "😱 {1}さんが隠れ場所ごと運んでいます![F] 飛び降りる", "😱 ¡{1} se lleva tu escondite contigo dentro! [F] Saltar", "😱 {1} está levando seu esconderijo com você dentro! [F] Pular", "😱 {1} membawa tempat sembunyimu! [F] Lompat keluar" },
+	{ "숨은 곳이 길에 떨어졌어요! [F] 나오기", "Your hiding spot was dropped on the street! [F] Come out", "隠れ場所が道に落ちました![F] 出る", "¡Tu escondite cayó en la calle! [F] Salir", "Seu esconderijo caiu na rua! [F] Sair", "Tempat sembunyimu jatuh di jalan! [F] Keluar" },
+	{ "숨은 곳이 사라져서 밖으로 나왔어요!", "Your hiding spot is gone, so you came out!", "隠れ場所がなくなったので外に出ました!", "¡Tu escondite desapareció y saliste!", "Seu esconderijo sumiu e você saiu!", "Tempat sembunyimu hilang, jadi kamu keluar!" },
 
 	-- 침입
 	{ "%s님의 집에 침입! 들키지 마세요 🤫", "You broke into {1}'s house! Don't get caught 🤫", "{1}さんの家に侵入!見つからないで🤫", "¡Entraste a la casa de {1}! Que no te descubran 🤫", "Você invadiu a casa de {1}! Não seja pego 🤫", "Kamu menyusup ke rumah {1}! Jangan sampai ketahuan 🤫" },

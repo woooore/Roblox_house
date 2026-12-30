@@ -624,6 +624,11 @@ function FurnitureService.refreshSpeed(player: Player)
 	applySpeed(player, if item then item.def else nil, item ~= nil and isHeavyFor(player, item))
 end
 
+-- 잠깐 동안 부딪혀도 안 떨어뜨리게 함 (들고 가던 가구에서 숨은 사람이 튀어나왔을 때)
+function FurnitureService.giveBumpImmunity(player: Player)
+	bumpImmuneUntil[player] = os.clock() + Config.BUMP_IMMUNITY
+end
+
 -- 가구가 새로 만들어질 때마다 호출됨
 function FurnitureService.onItemCreated(handler: (item: Item) -> ())
 	table.insert(createdHandlers, handler)

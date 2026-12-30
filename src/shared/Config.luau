@@ -30,6 +30,7 @@ Config.BASE_JUMP_POWER = 50
 Config.BASE_JUMP_HEIGHT = 7.2
 Config.WEIGHT_SLOWDOWN = 0.05 -- 훔친 가구: 무게 1당 5% 느려짐 (내 가구는 안 느려짐)
 Config.MIN_SPEED_FACTOR = 0.25 -- 아무리 무거워도 최소 25% 속도
+Config.MAX_HIDERS = 2 -- 숨는 곳 하나에 들어갈 수 있는 사람 수
 Config.BUMP_DISTANCE = 4 -- 들고 있는 사람과 이 거리 안으로 부딪히면 떨어뜨림
 Config.BUMP_IMMUNITY = 3 -- 물건을 든 직후 이 시간 동안은 부딪혀도 안 떨어뜨림
 Config.REPICKUP_COOLDOWN = 2 -- 떨어뜨린 사람은 이 시간 동안 못 주움 (부딪힌 사람에게 기회)
